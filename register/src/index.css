@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  /* R-Suite design language: monochrome base, semantic color */
+  --color-bg: #fafaf8;
+  --color-surface: #f0f0ec;
+  --color-text-primary: rgba(26, 26, 26, 0.9);
+  --color-text-secondary: rgba(26, 26, 26, 0.6);
+  --color-border: rgba(26, 26, 26, 0.12);
+
+  /* Semantic colors */
+  --color-red-semantic: #c2453e;
+  --color-green-semantic: #3a7d44;
+  --color-amber-semantic: #b5860d;
+  --color-blue-accent: #3b6ec2;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
