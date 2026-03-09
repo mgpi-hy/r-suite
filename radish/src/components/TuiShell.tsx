@@ -120,7 +120,7 @@ function applyTheme(name: ThemeName) {
   document.body.style.color = t.text
 }
 
-const APPS = ['radish', 'resound', 'recount'] as const
+const APPS = ['radish', 'resound', 'recount', 'reflex'] as const
 
 interface CliLine {
   type: 'input' | 'output' | 'error'
@@ -255,6 +255,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
           radish: 'Etymology visualizer and word origin explorer',
           resound: 'Prosody analyzer for poetry and verse',
           recount: 'Personal data archaeology dashboard',
+          reflex: 'Seizure event tracker and pattern analyzer',
         }
         addOutput(descriptions[appName] || '')
         break

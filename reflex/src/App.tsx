@@ -1,0 +1,165 @@
+import { useState, useCallback, useMemo, useRef } from 'react'
+import type { SeizureEvent } from './engine/types'
+import { loadEvents, saveEvents } from './engine/store'
+import { EventLog } from './components/EventLog'
+import { EventDetail } from './components/EventDetail'
+import { StatsPanel } from './components/StatsPanel'
+import { AddEvent } from './components/AddEvent'
+import { TuiShell } from './components/TuiShell'
+
+type View = 'log' | 'stats'
+
+function App() {
+  const [events, setEvents] = useState<SeizureEvent[]>(() => loadEvents())
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [activeView, setActiveView] = useState<View>('log')
+  const [showAdd, setShowAdd] = useState(false)
+
+  const logPaneRef = useRef<HTMLElement>(null)
+  const detailPaneRef = useRef<HTMLElement>(null)
+
+  const tuiPanes = useMemo(() => [
+    { name: 'log', ref: logPaneRef },
+    { name: 'detail', ref: detailPaneRef },
+  ], [])
+
+  const tuiShortcuts = useMemo(() => [
+    {
+      category: 'Reflex',
+      items: [
+        { keys: ['n'], description: 'New event' },
+        { keys: ['1'], description: 'Log view' },
+        { keys: ['2'], description: 'Stats view' },
+      ],
+    },
+  ], [])
+
+  const selectedEvent = events.find(e => e.id === selectedId) ?? null
+
+  const handleAddEvent = useCallback((event: SeizureEvent) => {
+    setEvents(prev => {
+      const next = [...prev, event]
+      saveEvents(next)
+      return next
+    })
+    setShowAdd(false)
+    setSelectedId(event.id)
+  }, [])
+
+  const handleDeleteEvent = useCallback((id: number) => {
+    setEvents(prev => {
+      const next = prev.filter(e => e.id !== id)
+      saveEvents(next)
+      return next
+    })
+    if (selectedId === id) setSelectedId(null)
+  }, [selectedId])
+
+  return (
+    <div className="flex flex-col w-full h-screen overflow-hidden bg-bg pb-7">
+      {/* Header */}
+      <header className="border-b border-border px-4 py-2 flex items-center gap-4 shrink-0">
+        <h1 className="text-amber text-sm font-bold tracking-[0.3em] uppercase shrink-0">
+          REFLEX
+        </h1>
+        <nav className="flex gap-1">
+          <button
+            onClick={() => { setActiveView('log'); setShowAdd(false) }}
+            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
+              activeView === 'log'
+                ? 'text-cyan border-b border-rust'
+                : 'text-fg-dim hover:text-cyan'
+            }`}
+          >
+            Log
+          </button>
+          <button
+            onClick={() => { setActiveView('stats'); setShowAdd(false) }}
+            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
+              activeView === 'stats'
+                ? 'text-cyan border-b border-rust'
+                : 'text-fg-dim hover:text-cyan'
+            }`}
+          >
+            Stats
+          </button>
+        </nav>
+
+        <div className="ml-auto">
+          <button
+            onClick={() => setShowAdd(!showAdd)}
+            className="px-3 py-1 text-xs uppercase tracking-widest text-fg-dim hover:text-cyan transition-colors cursor-pointer"
+          >
+            {showAdd ? '- cancel' : '+ event'}
+          </button>
+        </div>
+      </header>
+
+      {/* Main */}
+      <main className="flex-1 min-h-0 overflow-hidden">
+        {showAdd ? (
+          <div className="h-full max-w-lg mx-auto">
+            <AddEvent
+              events={events}
+              onAdd={handleAddEvent}
+              onCancel={() => setShowAdd(false)}
+            />
+          </div>
+        ) : activeView === 'stats' ? (
+          <div className="h-full max-w-2xl mx-auto">
+            <StatsPanel events={events} />
+          </div>
+        ) : (
+          <div
+            className="h-full"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.5fr)',
+              overflow: 'hidden',
+            }}
+          >
+            {/* Left: Event log */}
+            <section
+              ref={logPaneRef}
+              tabIndex={-1}
+              className="border-r border-border overflow-hidden outline-none"
+            >
+              <EventLog
+                events={events}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+              />
+            </section>
+
+            {/* Right: Event detail */}
+            <section
+              ref={detailPaneRef}
+              tabIndex={-1}
+              className="overflow-hidden outline-none"
+            >
+              {selectedEvent ? (
+                <div className="h-full flex flex-col">
+                  <EventDetail event={selectedEvent} />
+                  <div className="px-4 pb-3 shrink-0">
+                    <button
+                      onClick={() => handleDeleteEvent(selectedEvent.id)}
+                      className="text-[10px] text-fg-dim hover:text-blood transition-colors cursor-pointer uppercase tracking-wider"
+                    >
+                      delete event
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <EventDetail event={null} />
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+
+      <TuiShell appName="reflex" panes={tuiPanes} shortcuts={tuiShortcuts} />
+    </div>
+  )
+}
+
+export default App
