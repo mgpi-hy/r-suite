@@ -1,19 +1,33 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { TuiShell } from './components/TuiShell'
+import { Outliner } from './components/Outliner'
+import { FlowView } from './components/FlowView'
+import { DependencyGraph } from './components/DependencyGraph'
+import { NodeDetail } from './components/NodeDetail'
+import { AnalysisPanel } from './components/AnalysisPanel'
+import { Sidebar } from './components/Sidebar'
+import { useWhatIf, WhatIfToggle } from './components/WhatIfMode'
+import { ExportImport } from './components/ExportImport'
 import {
   initEngine,
   isEngineReady,
   loadTree,
   evaluate,
+  simulateRemoval,
   listCases,
   loadCase,
   saveCase,
+  deleteCase as deleteCaseFromDb,
   getParadigmsForDomain,
   setParadigmById,
+  findNode,
+  updateNodeInTree,
+  createEmptyNode,
 } from './engine/store'
 import type {
   Case,
   CaseMetadata,
+  HierarchicalNode,
   EngineResult,
   ParadigmPreset,
 } from './engine/types'
@@ -39,17 +53,38 @@ function App() {
 
   // Engine output
   const [engineResult, setEngineResult] = useState<EngineResult | null>(null)
-  const [paradigm, setParadigm] = useState<string | null>(null)
+  const [paradigm, setParadigm] = useState<string>('tabula_rasa')
   const [availableParadigms, setAvailableParadigms] = useState<ParadigmPreset[]>([])
+  const [showExport, setShowExport] = useState(false)
 
-  // Refs for TuiShell panes
+  // What-If mode
+  const whatIf = useWhatIf(
+    currentCase?.nodes ?? [],
+    (filteredNodes) => {
+      if (!isEngineReady()) return null
+      try {
+        loadTree(filteredNodes)
+        const result = evaluate()
+        setEngineResult(result)
+        return result
+      } catch {
+        return null
+      }
+    }
+  )
+
+  // Refs
   const outlineRef = useRef<HTMLDivElement>(null)
   const detailRef = useRef<HTMLDivElement>(null)
   const analysisRef = useRef<HTMLDivElement>(null)
-
-  // Debounce refs
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // ---- Derived: selected node ----
+  const selectedNode = useMemo(() => {
+    if (!currentCase || !selectedNodeId) return null
+    return findNode(currentCase.nodes, selectedNodeId)
+  }, [currentCase, selectedNodeId])
 
   // ---- Init engine ----
   const bootEngine = useCallback(async () => {
@@ -64,32 +99,22 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    bootEngine()
-  }, [bootEngine])
+  useEffect(() => { bootEngine() }, [bootEngine])
 
-  // ---- Load case list + default case on engine ready ----
+  // ---- Load cases on engine ready ----
   useEffect(() => {
     if (engineLoading || engineError) return
-
     async function boot() {
       const cases = await listCases()
       setCaseList(cases)
-
       if (cases.length > 0) {
         const first = await loadCase(cases[0].id)
         if (first) {
           setCurrentCase(first)
-          const paradigms = getParadigmsForDomain(first.meta.domain)
-          setAvailableParadigms(paradigms)
-          if (paradigms.length > 0) {
-            setParadigm(paradigms[0].id)
-            setParadigmById(paradigms[0].id)
-          }
+          initParadigms(first.meta.domain)
           return
         }
       }
-
       // No cases: create template
       const template = createTemplateCase()
       const newCase: Case = {
@@ -106,56 +131,49 @@ function App() {
       await saveCase(newCase)
       setCurrentCase(newCase)
       setCaseList([newCase.meta])
-      const paradigms = getParadigmsForDomain('ld')
-      setAvailableParadigms(paradigms)
-      if (paradigms.length > 0) {
-        setParadigm(paradigms[0].id)
-        setParadigmById(paradigms[0].id)
-      }
+      initParadigms('ld')
     }
-
     boot()
   }, [engineLoading, engineError])
 
-  // ---- Debounced sync to engine when nodes change ----
+  function initParadigms(domain: string) {
+    const paradigms = getParadigmsForDomain(domain)
+    setAvailableParadigms(paradigms)
+    if (paradigms.length > 0) {
+      setParadigm(paradigms[0].id)
+      setParadigmById(paradigms[0].id)
+    }
+  }
+
+  // ---- Sync engine on node changes ----
   useEffect(() => {
     if (!currentCase || !isEngineReady()) return
-
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
     syncTimerRef.current = setTimeout(() => {
       try {
         loadTree(currentCase.nodes)
-        const result = evaluate()
-        setEngineResult(result)
+        setEngineResult(evaluate())
       } catch (err) {
         console.error('Engine sync failed:', err)
       }
     }, 300)
-
-    return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
-    }
+    return () => { if (syncTimerRef.current) clearTimeout(syncTimerRef.current) }
   }, [currentCase?.nodes])
 
-  // ---- Debounced auto-save to IndexedDB ----
+  // ---- Auto-save ----
   useEffect(() => {
     if (!currentCase) return
-
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(() => {
       saveCase(currentCase).catch(err => console.error('Auto-save failed:', err))
     }, 1000)
-
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    }
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
   }, [currentCase])
 
   // ---- Keyboard shortcuts ----
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       if (e.ctrlKey && e.key === '1') { e.preventDefault(); setActiveView('outline') }
       if (e.ctrlKey && e.key === '2') { e.preventDefault(); setActiveView('flow') }
       if (e.ctrlKey && e.key === '3') { e.preventDefault(); setActiveView('graph') }
@@ -165,14 +183,120 @@ function App() {
     return () => window.removeEventListener('keydown', handleKey)
   }, [currentCase])
 
-  // ---- Loading / error states ----
+  // ---- Handlers ----
+  const handleUpdateNodes = useCallback((nodes: HierarchicalNode[]) => {
+    setCurrentCase(prev => prev ? { ...prev, nodes } : prev)
+  }, [])
+
+  const handleNodeDetailUpdate = useCallback((update: Partial<HierarchicalNode>) => {
+    if (!selectedNodeId) return
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      return { ...prev, nodes: updateNodeInTree(prev.nodes, selectedNodeId, update) }
+    })
+  }, [selectedNodeId])
+
+  const handleSimulate = useCallback((nodeId: string) => {
+    if (!isEngineReady() || !currentCase) return
+    try {
+      loadTree(currentCase.nodes)
+      const simResult = simulateRemoval(nodeId)
+      setEngineResult(simResult)
+    } catch (err) {
+      console.error('Simulation failed:', err)
+    }
+  }, [currentCase])
+
+  const handleSelectCase = useCallback(async (id: string) => {
+    const loaded = await loadCase(id)
+    if (loaded) {
+      setCurrentCase(loaded)
+      setSelectedNodeId(null)
+      initParadigms(loaded.meta.domain)
+    }
+  }, [])
+
+  const handleNewCase = useCallback(async (title: string, side: string) => {
+    const newCase: Case = {
+      meta: {
+        id: crypto.randomUUID(),
+        title,
+        domain: 'ld',
+        side,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      nodes: [{
+        id: crypto.randomUUID(),
+        node_type: 'LdValue',
+        label: 'Value',
+        body: null,
+        source: null,
+        impact_weights: null,
+        metadata: {},
+        relation_confidence: 1.0,
+        relation_authority: 1.0,
+        children: [{
+          id: crypto.randomUUID(),
+          node_type: 'LdCriterion',
+          label: 'Criterion',
+          body: null,
+          source: null,
+          impact_weights: null,
+          metadata: {},
+          relation_confidence: 1.0,
+          relation_authority: 1.0,
+          children: [{
+            ...createEmptyNode('LdContention'),
+            label: 'Contention 1',
+            children: [{
+              ...createEmptyNode('LdClaim'),
+              label: 'Claim',
+              children: [
+                { ...createEmptyNode('LdWarrant'), label: 'Warrant' },
+                { ...createEmptyNode('LdImpact'), label: 'Impact' },
+              ],
+            }],
+          }],
+        }],
+      }],
+    }
+    await saveCase(newCase)
+    setCurrentCase(newCase)
+    setSelectedNodeId(null)
+    setCaseList(await listCases())
+  }, [])
+
+  const handleDeleteCase = useCallback(async (id: string) => {
+    await deleteCaseFromDb(id)
+    const cases = await listCases()
+    setCaseList(cases)
+    if (currentCase?.meta.id === id) {
+      if (cases.length > 0) {
+        const first = await loadCase(cases[0].id)
+        if (first) { setCurrentCase(first); setSelectedNodeId(null); return }
+      }
+      setCurrentCase(null)
+      setSelectedNodeId(null)
+      setEngineResult(null)
+    }
+  }, [currentCase])
+
+  const handleSetParadigm = useCallback((id: string) => {
+    setParadigm(id)
+    setParadigmById(id)
+    if (currentCase) {
+      try {
+        loadTree(currentCase.nodes)
+        setEngineResult(evaluate())
+      } catch {}
+    }
+  }, [currentCase])
+
+  // ---- Loading / Error ----
   if (engineLoading) {
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: 'var(--color-bg)', color: 'var(--color-fg-dim)',
-        fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace", fontSize: '14px',
-      }}>
+      <div className="flex items-center justify-center h-screen bg-bg text-fg-dim text-sm">
         Initializing engine...
       </div>
     )
@@ -180,19 +304,11 @@ function App() {
 
   if (engineError) {
     return (
-      <div style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: 'var(--color-bg)', color: 'var(--color-rust-bright)',
-        fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace", fontSize: '14px', gap: '16px',
-      }}>
+      <div className="flex flex-col items-center justify-center h-screen bg-bg text-blood text-sm gap-4">
         <div>Engine failed: {engineError}</div>
         <button
           onClick={bootEngine}
-          style={{
-            background: 'var(--color-border)', color: 'var(--color-fg)',
-            border: '1px solid var(--color-border)', padding: '6px 16px',
-            cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px',
-          }}
+          className="px-4 py-1.5 border border-border text-fg text-xs uppercase tracking-wider hover:border-cyan hover:text-cyan cursor-pointer"
         >
           Retry
         </button>
@@ -200,304 +316,202 @@ function App() {
     )
   }
 
-  const viewTabs: { key: ActiveView; label: string; shortcut: string }[] = [
-    { key: 'outline', label: 'Outline', shortcut: 'Ctrl+1' },
-    { key: 'flow', label: 'Flow', shortcut: 'Ctrl+2' },
-    { key: 'graph', label: 'Graph', shortcut: 'Ctrl+3' },
-  ]
-
-  const panelTabs: { key: RightPanel; label: string }[] = [
-    { key: 'detail', label: 'Details' },
-    { key: 'analysis', label: 'Analysis' },
-  ]
+  const labeling = engineResult?.labeling ?? {}
+  const deadNodes = engineResult?.dead_nodes ?? []
+  const weakLinks = engineResult?.weak_links ?? []
 
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', height: '100vh',
-      background: 'var(--color-bg)', color: 'var(--color-fg)',
-      fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-    }}>
-
+    <div className="flex flex-col h-screen bg-bg text-fg overflow-hidden pb-7">
       {/* Header: view tabs */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: '0',
-        borderBottom: '1px solid var(--color-border)',
-        background: 'var(--color-bg)',
-        flexShrink: 0,
-      }}>
-        {viewTabs.map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveView(tab.key)}
-            style={{
-              padding: '6px 16px',
-              background: activeView === tab.key ? 'var(--color-border)' : 'transparent',
-              color: activeView === tab.key ? 'var(--color-cyan)' : 'var(--color-fg-dim)',
-              border: 'none',
-              borderRight: '1px solid var(--color-border)',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: '11px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              fontWeight: activeView === tab.key ? 600 : 400,
-            }}
-          >
-            {tab.label}
-            <span style={{ fontSize: '9px', marginLeft: '8px', opacity: 0.5 }}>{tab.shortcut}</span>
-          </button>
-        ))}
-
-        <div style={{ flex: 1 }} />
-
+      <header className="flex items-center border-b border-border shrink-0">
+        <h1 className="text-amber text-sm font-bold tracking-[0.3em] uppercase px-4 py-2 shrink-0">
+          RIPOSTE
+        </h1>
+        <nav className="flex">
+          {(['outline', 'flow', 'graph'] as const).map((v, i) => (
+            <button
+              key={v}
+              onClick={() => setActiveView(v)}
+              className={`px-3 py-2 text-[11px] uppercase tracking-widest border-r border-border cursor-pointer transition-colors ${
+                activeView === v
+                  ? 'bg-border text-cyan font-semibold'
+                  : 'text-fg-dim hover:text-cyan'
+              }`}
+            >
+              {v}
+              <span className="text-[9px] ml-2 opacity-50">^{i + 1}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="flex-1" />
+        <WhatIfToggle
+          isActive={whatIf.isWhatIfActive}
+          removedCount={whatIf.removedNodeIds.size}
+          onToggle={whatIf.toggleWhatIf}
+          onRestoreAll={whatIf.restoreAll}
+        />
+        <button
+          onClick={() => setShowExport(true)}
+          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer uppercase tracking-wider"
+        >
+          export
+        </button>
         <button
           onClick={() => setSidebarCollapsed(c => !c)}
-          style={{
-            padding: '6px 12px', background: 'transparent', border: 'none',
-            color: 'var(--color-fg-dim)', cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px',
-          }}
+          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer"
         >
-          {sidebarCollapsed ? '>' : '<'} sidebar
+          {sidebarCollapsed ? '>' : '<'} cases
         </button>
-      </div>
+      </header>
 
-      {/* Main grid: sidebar + content + right panel */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: sidebarCollapsed
-          ? '0px 1fr 300px'
-          : '220px 1fr 300px',
-        flex: 1,
-        overflow: 'hidden',
-        minHeight: 0,
-      }}>
-
+      {/* Main: sidebar + content + right panel */}
+      <main
+        className="flex-1 min-h-0 overflow-hidden"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: sidebarCollapsed ? '0px 1fr 300px' : '220px 1fr 300px',
+        }}
+      >
         {/* Sidebar */}
-        <div style={{
-          borderRight: '1px solid var(--color-border)',
-          overflow: sidebarCollapsed ? 'hidden' : 'auto',
-          padding: sidebarCollapsed ? '0' : '8px',
-          width: sidebarCollapsed ? '0' : '220px',
-          transition: 'width 0.15s',
-        }}>
+        <div className={`border-r border-border overflow-hidden ${sidebarCollapsed ? 'w-0' : 'w-[220px]'}`}
+          style={{ transition: 'width 0.15s' }}
+        >
           {!sidebarCollapsed && (
-            <>
-              {/* Paradigm selector */}
-              {availableParadigms.length > 0 && (
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{
-                    fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em',
-                    color: 'var(--color-amber)', fontWeight: 600, marginBottom: '4px',
-                  }}>
-                    Paradigm
-                  </div>
-                  <select
-                    value={paradigm ?? ''}
-                    onChange={e => {
-                      setParadigm(e.target.value)
-                      setParadigmById(e.target.value)
-                      // Re-evaluate
-                      if (currentCase) {
-                        try {
-                          loadTree(currentCase.nodes)
-                          setEngineResult(evaluate())
-                        } catch {}
-                      }
-                    }}
-                    style={{
-                      width: '100%', background: 'var(--color-bg-secondary)',
-                      color: 'var(--color-fg)', border: '1px solid var(--color-border)',
-                      padding: '4px', fontFamily: 'inherit', fontSize: '11px',
-                    }}
-                  >
-                    {availableParadigms.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* Case list */}
-              <div style={{
-                fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em',
-                color: 'var(--color-amber)', fontWeight: 600, marginBottom: '4px',
-              }}>
-                Cases
-              </div>
-              {caseList.map(c => (
-                <div
-                  key={c.id}
-                  onClick={async () => {
-                    const loaded = await loadCase(c.id)
-                    if (loaded) {
-                      setCurrentCase(loaded)
-                      setSelectedNodeId(null)
-                      const paradigms = getParadigmsForDomain(loaded.meta.domain)
-                      setAvailableParadigms(paradigms)
-                      if (paradigms.length > 0) {
-                        setParadigm(paradigms[0].id)
-                        setParadigmById(paradigms[0].id)
-                      }
-                    }
-                  }}
-                  style={{
-                    padding: '4px 6px',
-                    background: currentCase?.meta.id === c.id ? 'var(--color-border)' : 'transparent',
-                    color: currentCase?.meta.id === c.id ? 'var(--color-cyan)' : 'var(--color-fg)',
-                    cursor: 'pointer', fontSize: '12px', marginBottom: '2px',
-                  }}
-                >
-                  {c.title || 'Untitled'}
-                  <div style={{ fontSize: '9px', color: 'var(--color-fg-dim)' }}>
-                    {c.side} / {c.domain}
-                  </div>
-                </div>
-              ))}
-            </>
+            <Sidebar
+              cases={caseList}
+              currentCaseId={currentCase?.meta.id ?? null}
+              paradigm={paradigm}
+              paradigms={availableParadigms}
+              onSelectCase={handleSelectCase}
+              onNewCase={handleNewCase}
+              onDeleteCase={handleDeleteCase}
+              onSetParadigm={handleSetParadigm}
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed(c => !c)}
+            />
           )}
         </div>
 
-        {/* Main view area */}
+        {/* Main view */}
         <div
           ref={outlineRef}
           tabIndex={-1}
-          style={{
-            overflow: 'auto',
-            padding: '12px',
-            borderRight: '1px solid var(--color-border)',
-            outline: 'none',
-          }}
+          className="overflow-auto border-r border-border outline-none"
         >
-          {activeView === 'outline' && (
-            <div style={{ color: 'var(--color-fg-dim)', fontSize: '12px' }}>
-              {/* Outliner component goes here */}
-              Outline view: {currentCase?.nodes.length ?? 0} root nodes
-            </div>
-          )}
-          {activeView === 'flow' && (
-            <div style={{ color: 'var(--color-fg-dim)', fontSize: '12px' }}>
-              {/* Flow component goes here */}
-              Flow view
-            </div>
-          )}
-          {activeView === 'graph' && (
-            <div style={{ color: 'var(--color-fg-dim)', fontSize: '12px' }}>
-              {/* Graph component goes here */}
-              Graph view
+          {currentCase ? (
+            <>
+              {activeView === 'outline' && (
+                <Outliner
+                  nodes={currentCase.nodes}
+                  labeling={labeling}
+                  deadNodes={deadNodes}
+                  weakLinks={weakLinks}
+                  selectedId={selectedNodeId}
+                  onSelect={setSelectedNodeId}
+                  onUpdateNodes={handleUpdateNodes}
+                />
+              )}
+              {activeView === 'flow' && (
+                <FlowView
+                  nodes={currentCase.nodes}
+                  labeling={labeling}
+                  weakLinks={weakLinks}
+                  deadNodes={deadNodes}
+                  selectedId={selectedNodeId}
+                  onSelect={setSelectedNodeId}
+                />
+              )}
+              {activeView === 'graph' && (
+                <DependencyGraph
+                  nodes={currentCase.nodes}
+                  labeling={labeling}
+                  weakLinks={weakLinks}
+                  deadNodes={deadNodes}
+                  selectedId={selectedNodeId}
+                  onSelect={setSelectedNodeId}
+                />
+              )}
+            </>
+          ) : (
+            <div className="flex items-center justify-center h-full text-fg-dim text-xs">
+              No case loaded. Create one from the sidebar.
             </div>
           )}
         </div>
 
         {/* Right panel */}
-        <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          {/* Right panel tabs */}
-          <div style={{
-            display: 'flex', borderBottom: '1px solid var(--color-border)', flexShrink: 0,
-          }}>
-            {panelTabs.map(tab => (
+        <div className="flex flex-col overflow-hidden">
+          <div className="flex border-b border-border shrink-0">
+            {(['detail', 'analysis'] as const).map(tab => (
               <button
-                key={tab.key}
-                onClick={() => setRightPanel(tab.key)}
-                style={{
-                  flex: 1, padding: '6px 0',
-                  background: rightPanel === tab.key ? 'var(--color-border)' : 'transparent',
-                  color: rightPanel === tab.key ? 'var(--color-cyan)' : 'var(--color-fg-dim)',
-                  border: 'none', borderRight: '1px solid var(--color-border)',
-                  cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px',
-                  textTransform: 'uppercase', letterSpacing: '0.08em',
-                  fontWeight: rightPanel === tab.key ? 600 : 400,
-                }}
+                key={tab}
+                onClick={() => setRightPanel(tab)}
+                className={`flex-1 py-1.5 text-[11px] uppercase tracking-widest border-r border-border cursor-pointer transition-colors ${
+                  rightPanel === tab
+                    ? 'bg-border text-cyan font-semibold'
+                    : 'text-fg-dim hover:text-cyan'
+                }`}
               >
-                {tab.label}
+                {tab}
               </button>
             ))}
           </div>
 
           {rightPanel === 'detail' && (
-            <div
-              ref={detailRef}
-              tabIndex={-1}
-              style={{ overflow: 'auto', padding: '12px', flex: 1, outline: 'none' }}
-            >
-              {selectedNodeId ? (
-                <div style={{ fontSize: '12px', color: 'var(--color-fg)' }}>
-                  {/* Detail editor component goes here */}
-                  Node: {selectedNodeId}
-                </div>
-              ) : (
-                <div style={{ fontSize: '12px', color: 'var(--color-fg-dim)' }}>
-                  Select a node to view details
-                </div>
-              )}
+            <div ref={detailRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
+              <NodeDetail
+                node={selectedNode}
+                onUpdate={handleNodeDetailUpdate}
+              />
             </div>
           )}
 
           {rightPanel === 'analysis' && (
-            <div
-              ref={analysisRef}
-              tabIndex={-1}
-              style={{ overflow: 'auto', padding: '12px', flex: 1, outline: 'none' }}
-            >
-              {engineResult ? (
-                <div style={{ fontSize: '11px' }}>
-                  <div style={{ color: 'var(--color-amber)', fontWeight: 600, marginBottom: '8px' }}>
-                    ENGINE ANALYSIS
-                    <span style={{ fontWeight: 400, marginLeft: '8px', color: 'var(--color-fg-dim)' }}>
-                      {engineResult.computation_ms.toFixed(1)}ms
-                    </span>
-                  </div>
-                  <div style={{ marginBottom: '6px' }}>
-                    Vulnerabilities: {engineResult.vulnerabilities.length}
-                  </div>
-                  <div style={{ marginBottom: '6px' }}>
-                    Weak links: {engineResult.weak_links.length}
-                  </div>
-                  <div style={{ marginBottom: '6px' }}>
-                    Dead nodes: {engineResult.dead_nodes.length}
-                  </div>
-                  <div style={{ marginBottom: '6px' }}>
-                    Chokepoints: {engineResult.chokepoints.length}
-                  </div>
-                  <div style={{ marginBottom: '6px' }}>
-                    Violations: {engineResult.constraint_violations.length}
-                  </div>
-                  {engineResult.keystone && (
-                    <div style={{ marginTop: '8px', color: 'var(--color-rust-bright)' }}>
-                      Keystone: {engineResult.keystone.description}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div style={{ fontSize: '12px', color: 'var(--color-fg-dim)' }}>
-                  No analysis yet
-                </div>
-              )}
+            <div ref={analysisRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
+              <AnalysisPanel
+                result={engineResult}
+                nodes={currentCase?.nodes ?? []}
+                selectedId={selectedNodeId}
+                onSelect={setSelectedNodeId}
+                onSimulate={handleSimulate}
+              />
             </div>
           )}
         </div>
-      </div>
+      </main>
 
-      {/* TuiShell status bar */}
       <TuiShell
         appName="riposte"
         panes={[
-          { name: 'outline', ref: outlineRef },
-          { name: 'detail', ref: detailRef },
-          { name: 'analysis', ref: analysisRef },
+          { name: 'outline', ref: outlineRef as any },
+          { name: 'detail', ref: detailRef as any },
+          { name: 'analysis', ref: analysisRef as any },
         ]}
-        shortcuts={[
-          {
-            category: 'Riposte',
-            items: [
-              { keys: ['n'], description: 'New node' },
-              { keys: ['d'], description: 'Delete node' },
-              { keys: ['Ctrl+1'], description: 'Outline view' },
-              { keys: ['Ctrl+2'], description: 'Flow view' },
-              { keys: ['Ctrl+3'], description: 'Graph view' },
-              { keys: ['Ctrl+s'], description: 'Save' },
-            ],
-          },
-        ]}
+        shortcuts={[{
+          category: 'Riposte',
+          items: [
+            { keys: ['Enter'], description: 'New sibling node' },
+            { keys: ['Tab'], description: 'Indent node' },
+            { keys: ['Shift+Tab'], description: 'Outdent node' },
+            { keys: ['Ctrl+1'], description: 'Outline view' },
+            { keys: ['Ctrl+2'], description: 'Flow view' },
+            { keys: ['Ctrl+3'], description: 'Graph view' },
+            { keys: ['Ctrl+s'], description: 'Save case' },
+          ],
+        }]}
+      />
+
+      <ExportImport
+        case={currentCase}
+        onImport={async (imported) => {
+          await saveCase(imported)
+          setCurrentCase(imported)
+          setCaseList(await listCases())
+          setSelectedNodeId(null)
+          initParadigms(imported.meta.domain)
+        }}
+        isOpen={showExport}
+        onClose={() => setShowExport(false)}
       />
     </div>
   )
