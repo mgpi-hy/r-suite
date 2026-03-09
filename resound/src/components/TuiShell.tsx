@@ -614,9 +614,8 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(0, 0, 0, 0.7)',
+              background: 'rgba(13, 13, 13, 0.85)',
               zIndex: 50,
-              backdropFilter: 'blur(2px)',
             }}
           />
           <div

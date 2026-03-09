@@ -315,7 +315,6 @@ export function EtymologyGraph({
             borderRadius: 0,
             maxWidth: 260,
             lineHeight: 1.4,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
           }}
         >
           <div style={{ fontWeight: 600 }}>{tooltip.node.lemma}</div>

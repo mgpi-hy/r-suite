@@ -59,8 +59,8 @@ function TileComponent({
   const isSmall = size === 'small'
 
   let correctnessClass = ''
-  if (correctness === true) correctnessClass = 'ring-2 ring-[var(--color-sage)] bg-[rgba(143,184,158,0.15)]'
-  else if (correctness === false) correctnessClass = 'ring-2 ring-red-400/60 bg-[rgba(200,80,80,0.1)]'
+  if (correctness === true) correctnessClass = 'ring-2 ring-[var(--color-sage)] bg-[var(--color-sage)]/15'
+  else if (correctness === false) correctnessClass = 'ring-2 ring-[var(--color-blood)]/60 bg-[var(--color-blood)]/10'
 
   return (
     <button
@@ -68,9 +68,9 @@ function TileComponent({
       className={`
         relative border cursor-pointer
         transition-all active:translate-y-px
-        bg-[var(--color-bg-secondary)] hover:bg-[rgba(90,158,158,0.1)]
+        bg-[var(--color-bg-secondary)] hover:bg-[var(--color-pine-dim)]/10
         ${borderClass}
-        ${selected ? 'ring-2 ring-[var(--color-pine)] shadow-md' : ''}
+        ${selected ? 'ring-2 ring-[var(--color-pine)]' : ''}
         ${dimmed ? 'opacity-30 pointer-events-none' : ''}
         ${correctnessClass}
         ${isSmall ? 'px-3 py-2' : 'px-4 py-3'}
@@ -432,7 +432,7 @@ export function PuzzleGame() {
         {result && (
           <div className={`flex-1 p-3 border font-mono ${
             result.correct
-              ? 'bg-[rgba(143,184,158,0.1)] border-[var(--color-sage)]'
+              ? 'bg-[var(--color-sage)]/10 border-[var(--color-sage)]'
               : 'bg-[var(--color-bg-secondary)] border-[var(--color-border)]'
           }`}>
             <div className="flex items-center gap-2 mb-1">
