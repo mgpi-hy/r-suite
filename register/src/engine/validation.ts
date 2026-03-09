@@ -130,6 +130,17 @@ export function validateRequest(request: AdaptationRequest): ValidationResult {
     }
   }
 
+  // ── ELL/WIDA validation ──
+  if (request.ellMode && request.widaLevel !== undefined) {
+    if (request.widaLevel < 1 || request.widaLevel > 6 || !Number.isInteger(request.widaLevel)) {
+      errors.push("WIDA level must be an integer from 1 to 6.");
+    }
+  }
+
+  if (request.ellMode && !request.widaLevel) {
+    warnings.push("ELL mode is enabled but no WIDA level is set. Defaulting to Level 3 (Developing).");
+  }
+
   return {
     valid: errors.length === 0,
     warnings,
