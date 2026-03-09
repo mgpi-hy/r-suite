@@ -365,26 +365,26 @@ function App() {
     <div ref={shellRef} className="flex flex-col pb-7" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
       <header className="border-b border-[var(--color-border)] px-4 py-2 flex items-center gap-4 shrink-0 min-w-0">
-        <h1 className="font-mono text-xl font-semibold tracking-tight shrink-0 text-[var(--color-pine-bright)]">
-          Radish
+        <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase shrink-0 text-[var(--color-fg-bright)]">
+          RADISH
         </h1>
         <nav className="flex gap-1">
           <button
             onClick={() => setActiveView('explore')}
-            className={`px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
               activeView === 'explore'
-                ? 'border border-[var(--color-pine)] text-[var(--color-pine)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]'
+                ? 'text-[var(--color-pine)] border-b border-[var(--color-pine)]'
+                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)]'
             }`}
           >
             Explore
           </button>
           <button
             onClick={() => setActiveView('rootforge')}
-            className={`px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
               activeView === 'rootforge'
-                ? 'border border-[var(--color-pine)] text-[var(--color-pine)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]'
+                ? 'text-[var(--color-pine)] border-b border-[var(--color-pine)]'
+                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)]'
             }`}
           >
             Root Forge
@@ -456,10 +456,10 @@ function App() {
             /* Empty state */
             <div className="flex-1 flex flex-col items-center justify-center px-6">
               <div className="w-full max-w-xl -mt-20">
-                <h2 className="font-mono text-3xl font-bold tracking-tight text-center mb-2 text-[var(--color-pine-bright)]">
-                  Explore word origins
+                <h2 className="font-mono text-2xl font-bold tracking-[0.3em] text-center mb-2 text-[var(--color-fg-bright)] uppercase">
+                  EXPLORE WORD ORIGINS
                 </h2>
-                <p className="text-center text-[var(--color-fg-dim)] text-sm mb-8">
+                <p className="text-center text-[var(--color-fg-dim)] text-xs tracking-wider mb-8">
                   Search any word to see its ancestry, cognates, and morphology.
                 </p>
                 <SearchBar onSearch={doLookup} loading={loading} />

@@ -88,37 +88,33 @@ function App() {
       <header style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '16px',
+        gap: '12px',
         padding: '8px 16px',
         flexShrink: 0,
+        borderBottom: '1px solid var(--color-border)',
       }}>
         <h1 style={{
           fontFamily: 'var(--font-mono)',
-          fontSize: '18px',
-          fontWeight: 600,
-          letterSpacing: '-0.02em',
-          color: 'var(--color-cyan)',
+          fontSize: '13px',
+          fontWeight: 700,
+          letterSpacing: '0.3em',
+          textTransform: 'uppercase',
+          color: 'var(--color-fg-bright)',
           margin: 0,
         }}>
-          Resound
+          RESOUND
         </h1>
 
         {/* Dict status */}
         <span style={{
           fontFamily: 'var(--font-mono)',
           fontSize: '11px',
+          letterSpacing: '0.05em',
           color: dictLoaded ? 'var(--color-fg-dim)' : 'var(--color-amber)',
         }}>
           {dictStatus}
         </span>
       </header>
-
-      {/* Border line */}
-      <div style={{
-        height: '1px',
-        background: 'var(--color-border)',
-        flexShrink: 0,
-      }} />
 
       {/* Main two-pane layout */}
       <main style={{
