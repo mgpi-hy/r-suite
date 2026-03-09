@@ -63,7 +63,7 @@ export default function App() {
       <header className="flex-none border-b border-border px-6 py-3 flex items-center justify-between">
         <div className="flex items-baseline gap-3">
           <h1
-            className="text-fg-bright text-sm font-bold tracking-[0.3em] uppercase cursor-pointer"
+            className="text-amber text-sm font-bold tracking-[0.3em] uppercase cursor-pointer"
             onClick={() => {
               setShowUpload(true);
               setError(null);
@@ -99,7 +99,7 @@ export default function App() {
           <div className="h-full flex flex-col items-center justify-center px-6 overflow-y-auto">
             {!hasDashboard && (
               <div className="mb-12 text-center">
-                <h2 className="text-fg-bright text-3xl font-bold tracking-[0.4em] uppercase mb-2">
+                <h2 className="text-amber text-sm font-bold tracking-[0.3em] uppercase mb-2">
                   RECOUNT
                 </h2>
                 <p className="text-fg-dim text-xs tracking-[0.2em] uppercase">

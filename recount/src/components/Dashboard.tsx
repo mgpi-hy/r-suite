@@ -330,7 +330,7 @@ function SpotifySection({ data }: { data: PlatformData }) {
           )}
         </div>
         <div className="bg-bg-secondary border border-border p-3 col-span-1 md:col-span-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">top 10 artists</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">top 10 artists</div>
           {topArtists.map((a, i) => (
             <div key={a.name} className="flex justify-between text-xs py-0.5">
               <span className="text-fg truncate mr-2">{i + 1}. {a.name}</span>
@@ -342,7 +342,7 @@ function SpotifySection({ data }: { data: PlatformData }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">top 10 tracks</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">top 10 tracks</div>
           <div className="bg-bg-secondary border border-border p-3">
             {topTracks.map((t, i) => (
               <div key={t.name} className="flex justify-between text-xs py-0.5">
@@ -353,7 +353,7 @@ function SpotifySection({ data }: { data: PlatformData }) {
           </div>
         </div>
         <div>
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">top 10 albums</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">top 10 albums</div>
           <div className="bg-bg-secondary border border-border p-3">
             {topAlbums.map((a, i) => (
               <div key={a.name} className="flex justify-between text-xs py-0.5">
@@ -365,7 +365,7 @@ function SpotifySection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">listening hours by month</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">listening hours by month</div>
       <ChartBox height={250}>
         <AreaChart data={monthlyHours}>
           <CartesianGrid {...gridStyle} />
@@ -376,7 +376,7 @@ function SpotifySection({ data }: { data: PlatformData }) {
         </AreaChart>
       </ChartBox>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">listening by time of day</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">listening by time of day</div>
       <ChartBox height={200}>
         <BarChart data={hourOfDay}>
           <CartesianGrid {...gridStyle} />
@@ -420,7 +420,7 @@ function TwitterSection({ data }: { data: PlatformData }) {
           <StatRow label="total RTs" value={typeof s.totalRetweets === 'number' ? s.totalRetweets : 0} />
         </div>
         <div className="bg-bg-secondary border border-border p-3 col-span-1 md:col-span-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">top hashtags</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">top hashtags</div>
           <div className="flex flex-wrap gap-2">
             {topHashtags.map((h) => (
               <span key={h.name} className="text-xs text-pine border border-border px-2 py-0.5">
@@ -431,7 +431,7 @@ function TwitterSection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">tweets per month</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">tweets per month</div>
       <ChartBox height={250}>
         <BarChart data={monthlyData}>
           <CartesianGrid {...gridStyle} />
@@ -442,7 +442,7 @@ function TwitterSection({ data }: { data: PlatformData }) {
         </BarChart>
       </ChartBox>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">posting by hour of day</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">posting by hour of day</div>
       <ChartBox height={200}>
         <BarChart data={hourData}>
           <CartesianGrid {...gridStyle} />
@@ -455,7 +455,7 @@ function TwitterSection({ data }: { data: PlatformData }) {
 
       {topLiked.length > 0 && (
         <div>
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">most liked tweets</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">most liked tweets</div>
           <div className="bg-bg-secondary border border-border p-3 space-y-2">
             {topLiked.map((t, i) => (
               <div key={t.id || i} className="text-xs">
@@ -469,7 +469,7 @@ function TwitterSection({ data }: { data: PlatformData }) {
 
       {topRetweeted.length > 0 && (
         <div>
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">most retweeted</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">most retweeted</div>
           <div className="bg-bg-secondary border border-border p-3 space-y-2">
             {topRetweeted.map((t, i) => (
               <div key={t.id || i} className="text-xs">
@@ -545,7 +545,7 @@ function RedditSection({ data }: { data: PlatformData }) {
           )}
         </div>
         <div className="bg-bg-secondary border border-border p-3 col-span-1 md:col-span-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">top subreddits</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">top subreddits</div>
           <ChartBox height={200}>
             <BarChart data={topSubreddits} layout="vertical">
               <CartesianGrid {...gridStyle} />
@@ -558,7 +558,7 @@ function RedditSection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">
         {accounts.length > 1 ? 'activity per month by account' : 'comments per month'}
       </div>
       <ChartBox height={250}>
@@ -593,7 +593,7 @@ function RedditSection({ data }: { data: PlatformData }) {
 
       {longestComments.length > 0 && (
         <div>
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">longest comments</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">longest comments</div>
           <div className="bg-bg-secondary border border-border p-3 space-y-2">
             {longestComments.map((c, i) => (
               <div key={i} className="text-xs">
@@ -626,7 +626,7 @@ function DiscordSection({ data }: { data: PlatformData }) {
           <StatRow label="w/ attachments" value={typeof s.messagesWithAttachments === 'number' ? s.messagesWithAttachments : 0} />
         </div>
         <div className="bg-bg-secondary border border-border p-3 col-span-1 md:col-span-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">messages per channel (top 10)</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">messages per channel (top 10)</div>
           <ChartBox height={200}>
             <BarChart data={topChannels} layout="vertical">
               <CartesianGrid {...gridStyle} />
@@ -639,7 +639,7 @@ function DiscordSection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">messages per month</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">messages per month</div>
       <ChartBox height={250}>
         <BarChart data={monthlyData}>
           <CartesianGrid {...gridStyle} />
@@ -650,7 +650,7 @@ function DiscordSection({ data }: { data: PlatformData }) {
         </BarChart>
       </ChartBox>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">most active hours</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">most active hours</div>
       <ChartBox height={200}>
         <BarChart data={hourData}>
           <CartesianGrid {...gridStyle} />
@@ -690,7 +690,7 @@ function ChatGPTSection({ data }: { data: PlatformData }) {
           <StatRow label="avg conv length" value={typeof s.avgConversationLength === 'number' ? s.avgConversationLength : 0} />
         </div>
         <div className="bg-bg-secondary border border-border p-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">user vs assistant</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">user vs assistant</div>
           <div style={{ height: 150 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -706,7 +706,7 @@ function ChatGPTSection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">conversations per month</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">conversations per month</div>
       <ChartBox height={250}>
         <BarChart data={monthlyData}>
           <CartesianGrid {...gridStyle} />
@@ -746,7 +746,7 @@ function ClaudeSection({ data }: { data: PlatformData }) {
           <StatRow label="avg conv length" value={typeof s.avgConversationLength === 'number' ? s.avgConversationLength : 0} />
         </div>
         <div className="bg-bg-secondary border border-border p-3">
-          <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">human vs assistant</div>
+          <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">human vs assistant</div>
           <div style={{ height: 150 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -762,7 +762,7 @@ function ClaudeSection({ data }: { data: PlatformData }) {
         </div>
       </div>
 
-      <div className="text-xs text-fg-dim uppercase tracking-widest mb-2">messages per month</div>
+      <div className="text-xs text-amber font-bold uppercase tracking-widest mb-2">messages per month</div>
       <ChartBox height={250}>
         <BarChart data={monthlyData}>
           <CartesianGrid {...gridStyle} />
@@ -837,14 +837,14 @@ export default function Dashboard({ datasets }: DashboardProps) {
       <div className="mb-8 pt-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div>
-            <div className="text-fg-dim text-xs uppercase tracking-widest mb-1">total data points</div>
+            <div className="text-amber text-xs font-bold uppercase tracking-widest mb-1">total data points</div>
             <div className="text-pine-bright text-3xl font-bold tracking-wider">
               {allPoints.length.toLocaleString()}
             </div>
           </div>
           {overallDateRange && (
             <div>
-              <div className="text-fg-dim text-xs uppercase tracking-widest mb-1">date range</div>
+              <div className="text-amber text-xs font-bold uppercase tracking-widest mb-1">date range</div>
               <div className="text-fg text-sm">
                 {formatDate(overallDateRange.start)} &mdash; {formatDate(overallDateRange.end)}
               </div>
@@ -852,14 +852,14 @@ export default function Dashboard({ datasets }: DashboardProps) {
           )}
           {mostActiveDay && (
             <div>
-              <div className="text-fg-dim text-xs uppercase tracking-widest mb-1">most active day</div>
+              <div className="text-amber text-xs font-bold uppercase tracking-widest mb-1">most active day</div>
               <div className="text-fg text-sm">{mostActiveDay.date}</div>
               <div className="text-pine-dim text-xs">{formatNumber(mostActiveDay.count)} items</div>
             </div>
           )}
           {mostActivePlatform && (
             <div>
-              <div className="text-fg-dim text-xs uppercase tracking-widest mb-1">most active platform</div>
+              <div className="text-amber text-xs font-bold uppercase tracking-widest mb-1">most active platform</div>
               <div className="text-fg text-sm uppercase tracking-wider">{mostActivePlatform}</div>
             </div>
           )}

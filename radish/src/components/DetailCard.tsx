@@ -48,7 +48,7 @@ export function DetailCard({ word }: DetailCardProps) {
       {/* Morpheme decomposition */}
       {word.morphemes.length > 0 && (
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--color-fg-dim)] mb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-amber)] mb-2">
             Morphemes
           </h3>
           <div className="flex flex-wrap gap-1.5">
@@ -76,7 +76,7 @@ export function DetailCard({ word }: DetailCardProps) {
       {/* Definitions */}
       {word.definitions.length > 0 && (
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--color-fg-dim)] mb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-amber)] mb-2">
             Definitions
           </h3>
           <ol className="space-y-1.5">
@@ -95,7 +95,7 @@ export function DetailCard({ word }: DetailCardProps) {
       {/* Etymology narrative */}
       {word.etymology.notes && (
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--color-fg-dim)] mb-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-amber)] mb-2">
             Etymology
           </h3>
           <p className="font-mono italic text-sm text-[var(--color-fg)] leading-relaxed">

@@ -365,7 +365,7 @@ function App() {
     <div ref={shellRef} className="flex flex-col pb-7" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
       <header className="border-b border-[var(--color-border)] px-4 py-2 flex items-center gap-4 shrink-0 min-w-0">
-        <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase shrink-0 text-[var(--color-fg-bright)]">
+        <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase shrink-0 text-[var(--color-amber)]">
           RADISH
         </h1>
         <nav className="flex gap-1">
@@ -373,8 +373,8 @@ function App() {
             onClick={() => setActiveView('explore')}
             className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
               activeView === 'explore'
-                ? 'text-[var(--color-pine)] border-b border-[var(--color-pine)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)]'
+                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
+                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
             }`}
           >
             Explore
@@ -383,8 +383,8 @@ function App() {
             onClick={() => setActiveView('rootforge')}
             className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
               activeView === 'rootforge'
-                ? 'text-[var(--color-pine)] border-b border-[var(--color-pine)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)]'
+                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
+                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
             }`}
           >
             Root Forge
@@ -456,7 +456,7 @@ function App() {
             /* Empty state */
             <div className="flex-1 flex flex-col items-center justify-center px-6">
               <div className="w-full max-w-xl -mt-20">
-                <h2 className="font-mono text-sm font-bold tracking-[0.3em] text-center mb-1 text-[var(--color-fg-bright)] uppercase">
+                <h2 className="font-mono text-sm font-bold tracking-[0.3em] text-center mb-1 text-[var(--color-amber)] uppercase">
                   EXPLORE WORD ORIGINS
                 </h2>
                 <p className="text-center text-[var(--color-fg-dim)] font-mono text-xs tracking-wider mb-8">

@@ -117,7 +117,7 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
           color: 'var(--color-fg)',
           fontFamily: 'var(--font-mono)',
         }}>
-          <span style={{ color: 'var(--color-fg-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, fontSize: '10px' }}>
+          <span style={{ color: 'var(--color-amber)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700, fontSize: '10px' }}>
             Sound Devices:{' '}
           </span>
           {analysis.soundDevices.map((sd, i) => (

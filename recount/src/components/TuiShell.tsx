@@ -229,17 +229,42 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
           zIndex: 40,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <a
             href={siteUrl}
             style={{
-              color: t.cyan,
-              fontWeight: 600,
+              color: t.dim,
               textDecoration: 'none',
             }}
           >
-            ~/SYNESTHEIZURE/{appName.toUpperCase()}
+            ~/SYNESTHEIZURE
           </a>
+          <span style={{ color: t.dim }}>/</span>
+          <span style={{ color: t.amber, fontWeight: 600 }}>
+            {appName.toUpperCase()}
+          </span>
+
+          <span style={{ color: t.dim, margin: '0 6px' }}>|</span>
+
+          {/* Sister app links */}
+          {['radish', 'resound', 'recount'].filter(a => a !== appName).map(app => (
+            <a
+              key={app}
+              href={`${siteUrl}/${app}/`}
+              style={{
+                color: t.dim,
+                textDecoration: 'none',
+                fontSize: '10px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginRight: '8px',
+              }}
+              onMouseEnter={e => e.currentTarget.style.color = t.cyan}
+              onMouseLeave={e => e.currentTarget.style.color = t.dim}
+            >
+              {app}
+            </a>
+          ))}
 
           {focusIndex >= 0 && panes[focusIndex] && (
             <span
@@ -250,6 +275,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
                 fontSize: '10px',
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em',
+                marginLeft: '4px',
               }}
             >
               {panes[focusIndex].name}

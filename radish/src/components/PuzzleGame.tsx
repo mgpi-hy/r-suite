@@ -345,7 +345,7 @@ export function PuzzleGame() {
 
       {challenge.targetMeaning && (
         <div className="mb-4 p-3 bg-[var(--color-bg-secondary)] border-l-2 border-[var(--color-pine)]">
-          <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-0.5">
+          <p className="text-xs uppercase tracking-wider text-[var(--color-amber)] font-bold mb-0.5">
             Target meaning
           </p>
           <p className="font-mono text-sm italic text-[var(--color-amber)]">
@@ -358,7 +358,7 @@ export function PuzzleGame() {
         Select and arrange morphemes to build a word that expresses the target meaning.
       </p>
 
-      <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-1.5 font-mono">
+      <p className="text-xs uppercase tracking-wider text-[var(--color-amber)] font-bold mb-1.5 font-mono">
         Available morphemes
       </p>
       <div className="flex flex-wrap gap-2 mb-4">
@@ -372,7 +372,7 @@ export function PuzzleGame() {
         ))}
       </div>
 
-      <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-1.5 font-mono">
+      <p className="text-xs uppercase tracking-wider text-[var(--color-amber)] font-bold mb-1.5 font-mono">
         Your word {placed.length > 0 && <span className="normal-case italic">(click to remove)</span>}
       </p>
       <div className="min-h-[60px] p-2.5 border border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)]">

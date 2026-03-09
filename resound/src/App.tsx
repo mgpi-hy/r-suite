@@ -99,7 +99,7 @@ function App() {
           fontWeight: 700,
           letterSpacing: '0.3em',
           textTransform: 'uppercase',
-          color: 'var(--color-fg-bright)',
+          color: 'var(--color-amber)',
           margin: 0,
         }}>
           RESOUND
