@@ -93,11 +93,11 @@ const BUILD_COMBOS: [string, string[], string, string[]][] = [
   // =====================================================
   // rt-wright (maker)
   // =====================================================
-  ["maker of forms", ["rt-morph", "rt-wright"], "morphwright", ["rt-graph", "suf-er", "pre-proto", "suf-dom", "rt-cosm"]],
-  ["maker of words", ["rt-log", "rt-wright"], "logwright", ["rt-graph", "suf-er", "pre-neo", "suf-ism", "rt-morph"]],
-  ["maker of records", ["rt-graph", "rt-wright"], "graphwright", ["rt-log", "suf-er", "pre-auto", "suf-ism", "rt-morph"]],
-  ["maker of laws", ["rt-nom", "rt-wright"], "nomwright", ["rt-cosm", "suf-er", "pre-proto", "suf-dom", "rt-anthrop"]],
-  ["maker of time-pieces", ["rt-chron", "rt-wright"], "chronwright", ["rt-cosm", "suf-er", "pre-neo", "suf-dom", "rt-morph"]],
+  ["maker of forms", ["rt-morph", "rt-wright"], "morphowright", ["rt-graph", "suf-er", "pre-proto", "suf-dom", "rt-cosm"]],
+  ["maker of words", ["rt-log", "rt-wright"], "logowright", ["rt-graph", "suf-er", "pre-neo", "suf-ism", "rt-morph"]],
+  ["maker of records", ["rt-graph", "rt-wright"], "graphowright", ["rt-log", "suf-er", "pre-auto", "suf-ism", "rt-morph"]],
+  ["maker of laws", ["rt-nom", "rt-wright"], "nomowright", ["rt-cosm", "suf-er", "pre-proto", "suf-dom", "rt-anthrop"]],
+  ["maker of time-pieces", ["rt-chron", "rt-wright"], "chronowright", ["rt-cosm", "suf-er", "pre-neo", "suf-dom", "rt-morph"]],
 
   // =====================================================
   // rt-graph (write, record)
@@ -148,7 +148,7 @@ const BUILD_COMBOS: [string, string[], string, string[]][] = [
   // =====================================================
   ["beyond time", ["pre-meta", "rt-chron"], "metachron", ["pre-proto", "rt-morph", "suf-ology", "pre-neo", "suf-oid"]],
   ["somewhat resembling time", ["rt-chron", "suf-ish"], "chronish", ["rt-cosm", "suf-oid", "pre-neo", "rt-morph", "suf-esque"]],
-  ["one who deals in time", ["rt-chron", "rt-monger"], "chronmonger", ["rt-cosm", "suf-er", "pre-over", "rt-wright", "suf-ship"]],
+  ["one who deals in time", ["rt-chron", "rt-monger"], "chronomonger", ["rt-cosm", "suf-er", "pre-over", "rt-wright", "suf-ship"]],
   ["the study of time", ["rt-chron", "suf-ology"], "chronology", ["rt-cosm", "pre-auto", "suf-ism", "rt-log", "suf-ist"]],
   ["to synchronize; to make timely", ["rt-chron", "suf-ize"], "chronize", ["rt-cosm", "suf-ism", "pre-auto", "rt-log", "suf-ist"]],
   ["before time", ["pre-pre", "rt-chron"], "prechron", ["pre-fore", "rt-morph", "suf-ology", "pre-neo", "suf-oid"]],
@@ -173,7 +173,7 @@ const BUILD_COMBOS: [string, string[], string, string[]][] = [
   ["capable of being made", ["rt-fac", "suf-able"], "facable", ["rt-duct", "suf-ive", "pre-re", "pre-sub", "suf-ness"]],
   ["making again", ["pre-re", "rt-fac", "suf-tion"], "refaction", ["pre-dis", "rt-duct", "suf-ment", "pre-sub", "suf-er"]],
   ["making above and beyond", ["pre-super", "rt-fac", "suf-tion"], "superfaction", ["pre-sub", "rt-duct", "suf-ment", "pre-re", "suf-er"]],
-  ["maker of things", ["rt-fac", "rt-wright"], "facwright", ["rt-duct", "suf-er", "pre-re", "suf-dom", "rt-port"]],
+  ["maker of things", ["rt-fac", "rt-wright"], "facowright", ["rt-duct", "suf-er", "pre-re", "suf-dom", "rt-port"]],
   ["the practice of self-making", ["pre-auto", "rt-fac", "suf-ism"], "autofacism", ["pre-mono", "rt-duct", "suf-tion", "pre-re", "suf-er"]],
 
   // =====================================================
@@ -202,9 +202,9 @@ const BUILD_COMBOS: [string, string[], string, string[]][] = [
   // rt-monger (dealer, seller)
   // =====================================================
   ["dealer in fear", ["rt-phobe", "rt-monger"], "phobemonger", ["rt-phile", "suf-er", "pre-over", "suf-ship", "rt-cred"]],
-  ["dealer in words", ["rt-log", "rt-monger"], "logmonger", ["rt-graph", "suf-er", "pre-neo", "suf-dom", "rt-morph"]],
-  ["dealer in suffering", ["rt-path", "rt-monger"], "pathmonger", ["rt-morph", "suf-er", "pre-anti", "suf-dom", "rt-cred"]],
-  ["dealer in belief", ["rt-cred", "rt-monger"], "credmonger", ["rt-vers", "suf-er", "pre-over", "suf-dom", "rt-fac"]],
+  ["dealer in words", ["rt-log", "rt-monger"], "logomonger", ["rt-graph", "suf-er", "pre-neo", "suf-dom", "rt-morph"]],
+  ["dealer in suffering", ["rt-path", "rt-monger"], "pathomonger", ["rt-morph", "suf-er", "pre-anti", "suf-dom", "rt-cred"]],
+  ["dealer in belief", ["rt-cred", "rt-monger"], "credomonger", ["rt-vers", "suf-er", "pre-over", "suf-dom", "rt-fac"]],
 
   // =====================================================
   // rt-phile (lover of)
@@ -279,7 +279,7 @@ const BUILD_COMBOS: [string, string[], string, string[]][] = [
   ["one who practices law", ["rt-nom", "suf-ist"], "nomist", ["rt-cosm", "suf-ology", "pre-auto", "rt-log", "suf-ism"]],
   ["self-governing", ["pre-auto", "rt-nom"], "autonom", ["pre-mono", "rt-archy", "suf-ism", "rt-cracy", "suf-dom"]],
   ["many laws", ["pre-poly", "rt-nom"], "polynom", ["pre-mono", "rt-archy", "suf-ist", "rt-cracy", "suf-dom"]],
-  ["dealer in names", ["rt-nom", "rt-monger"], "nommonger", ["rt-cosm", "suf-er", "pre-over", "rt-wright", "suf-ship"]],
+  ["dealer in names", ["rt-nom", "rt-monger"], "nomomonger", ["rt-cosm", "suf-er", "pre-over", "rt-wright", "suf-ship"]],
   ["beyond the law", ["pre-meta", "rt-nom"], "metanom", ["pre-proto", "rt-morph", "suf-ology", "pre-neo", "suf-oid"]],
 
   // =====================================================
@@ -422,8 +422,61 @@ const COMBINABLE_ROOT_IDS = new Set(Object.keys(ROOT_PAIR_TEMPLATES));
 const PRIMARY_ROOTS = ROOTS.filter(t => !COMBINABLE_ROOT_IDS.has(t.morpheme.id));
 const COMBINING_ROOTS = ROOTS.filter(t => COMBINABLE_ROOT_IDS.has(t.morpheme.id));
 
+// ---------------------------------------------------------------------------
+// Phonotactic joining: insert connecting vowels at morpheme boundaries
+// ---------------------------------------------------------------------------
+
+const VOWELS = new Set('aeiouAEIOU');
+
+/**
+ * English morphophonemics for combining morphemes:
+ *
+ * 1. Root + root (Greek combining form): insert 'o' between consonant clusters
+ *    chronophile, anthropology, cosmography (not chronphile, anthroplogy)
+ *
+ * 2. Root + root (Germanic): insert 'e' between consonant clusters
+ *    wheelwright already has vowel, but "craftemonger" > "craftmonger"
+ *    Actually Germanic compounds rarely need it, so we use 'o' as default
+ *
+ * 3. Prefix + root / root + suffix: generally no connector needed
+ *    (transport, prescribe, reduction are already fine)
+ *    BUT: if a prefix ends in consonant and root starts with same consonant,
+ *    the double is kept (e.g. "misspell") which is correct concatenation.
+ *
+ * 4. Vowel hiatus (vowel + vowel at boundary): keep both; English tolerates
+ *    this (auto-immune, re-enter) and it's clearer for learners.
+ */
 function assembleWord(tiles: MorphemeTile[]): string {
-  return tiles.map(t => t.morpheme.form.replace(/^-|-$/g, '')).join('');
+  if (tiles.length === 0) return '';
+
+  const parts = tiles.map(t => ({
+    form: t.morpheme.form.replace(/^-|-$/g, ''),
+    type: t.morpheme.type,
+    origin: t.morpheme.origin_language,
+  }));
+
+  let result = parts[0].form;
+
+  for (let i = 1; i < parts.length; i++) {
+    const prev = parts[i - 1];
+    const curr = parts[i];
+    const lastChar = result[result.length - 1];
+    const firstChar = curr.form[0];
+
+    // Insert connecting vowel between two roots when consonant meets consonant
+    if (prev.type === 'root' && curr.type === 'root'
+        && !VOWELS.has(lastChar) && !VOWELS.has(firstChar)) {
+      // Greek 'o' is the standard English combining vowel
+      result += 'o' + curr.form;
+    }
+    // Between any other morpheme types: just concatenate
+    // (prefix+root, root+suffix already work: "transport", "duction", etc.)
+    else {
+      result += curr.form;
+    }
+  }
+
+  return result;
 }
 
 function buildMeaning(parts: MorphemeTile[]): string {
