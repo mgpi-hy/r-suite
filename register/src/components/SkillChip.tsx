@@ -7,15 +7,8 @@ interface SkillChipProps {
   onToggle: () => void;
 }
 
-export default function SkillChip({
-  skill,
-  selected,
-  disabled,
-  onToggle,
-}: SkillChipProps) {
-  const domainBorder = skill.domain === 'ela'
-    ? 'border-l-[var(--color-blue-accent)]'
-    : 'border-l-[var(--color-green-semantic)]';
+export default function SkillChip({ skill, selected, disabled, onToggle }: SkillChipProps) {
+  const domainColor = skill.domain === 'ela' ? 'var(--color-ela)' : '#3a7d44';
 
   return (
     <button
@@ -23,26 +16,19 @@ export default function SkillChip({
       disabled={disabled && !selected}
       title={skill.description}
       className={`
-        group relative z-0 hover:z-20 focus:z-20 text-left px-2.5 py-1 text-[12px] border border-l-2
-        transition-colors cursor-pointer
-        ${domainBorder}
+        group relative z-0 hover:z-20 focus:z-20 text-left px-2 py-0.5 text-[11px] border transition-colors cursor-pointer
         ${selected
-          ? 'bg-[var(--color-blue-accent)] text-white border-[var(--color-blue-accent)]'
+          ? 'text-[var(--color-bg)] font-medium'
           : disabled
-            ? 'opacity-40 cursor-not-allowed border-[var(--color-border)] text-[var(--color-text-secondary)]'
-            : 'border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--color-surface)]'
+            ? 'opacity-30 cursor-not-allowed border-[var(--color-border)] text-[var(--color-text-secondary)]'
+            : 'border-[var(--color-border)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-elevated)]'
         }
       `}
+      style={selected ? { backgroundColor: domainColor, borderColor: domainColor } : { borderLeftColor: domainColor, borderLeftWidth: '2px' }}
     >
       {skill.label}
       <span
-        className={`
-          pointer-events-none absolute left-0 top-full mt-1 z-10
-          w-48 px-2.5 py-1.5 text-[11px] leading-snug
-          bg-[var(--color-text-primary)] text-[var(--color-bg)]
-          opacity-0 group-hover:opacity-100 group-focus:opacity-100
-          transition-opacity
-        `}
+        className="pointer-events-none absolute left-0 top-full mt-1 z-30 w-52 px-2.5 py-1.5 text-[10px] leading-snug bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border)] opacity-0 group-hover:opacity-100 transition-opacity"
       >
         {skill.description}
       </span>
