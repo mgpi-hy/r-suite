@@ -5,12 +5,15 @@ import { getAllDomains } from '../engine/domains'
 interface SidebarProps {
   cases: CaseMetadata[]
   currentCaseId: string | null
+  currentDomain: string
   paradigm: string
   paradigms: ParadigmPreset[]
   onSelectCase: (id: string) => void
   onNewCase: (title: string, side: string, domain?: string) => void
   onDeleteCase: (id: string) => void
   onSetParadigm: (id: string) => void
+  onChangeDomain: (domain: string) => void
+  onOpenParadigmEditor: () => void
   collapsed: boolean
   onToggleCollapse: () => void
 }
@@ -30,8 +33,9 @@ function formatTime(iso: string): string {
 }
 
 export function Sidebar({
-  cases, currentCaseId, paradigm, paradigms,
+  cases, currentCaseId, currentDomain, paradigm, paradigms,
   onSelectCase, onNewCase, onDeleteCase, onSetParadigm,
+  onChangeDomain, onOpenParadigmEditor,
   collapsed, onToggleCollapse,
 }: SidebarProps) {
   const [showNewForm, setShowNewForm] = useState(false)
@@ -82,6 +86,22 @@ export function Sidebar({
         </button>
       </div>
 
+      {/* Domain */}
+      <div className="px-2 py-2 border-b border-border">
+        <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+          Domain
+        </label>
+        <select
+          value={currentDomain}
+          onChange={(e) => onChangeDomain(e.target.value)}
+          className="w-full text-xs text-fg bg-bg-secondary border border-border px-1 py-0.5 outline-none focus:border-cyan font-mono cursor-pointer"
+        >
+          {domains.map(d => (
+            <option key={d.id} value={d.id}>{d.name}</option>
+          ))}
+        </select>
+      </div>
+
       {/* Paradigm */}
       <div className="px-2 py-2 border-b border-border">
         <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
@@ -96,6 +116,12 @@ export function Sidebar({
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
+        <button
+          className="w-full mt-1 text-[9px] text-fg-dim hover:text-cyan uppercase tracking-wider font-mono text-left"
+          onClick={onOpenParadigmEditor}
+        >
+          [+ custom paradigm]
+        </button>
       </div>
 
       {/* Case List */}

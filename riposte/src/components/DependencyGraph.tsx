@@ -31,6 +31,8 @@ interface LayoutEdge {
   x2: number
   y2: number
   isWeak: boolean
+  isAttack: boolean
+  attackType?: string
 }
 
 const NODE_W = 140
@@ -84,6 +86,7 @@ function computeLayout(
         x2: x,
         y2: y - NODE_H / 2,
         isWeak: false,
+        isAttack: false,
       })
     }
 
@@ -108,9 +111,33 @@ function computeLayout(
         x2: tgtPos.x,
         y2: tgtPos.y,
         isWeak: true,
+        isAttack: false,
       })
     }
   }
+
+  // Extract attack edges from node metadata
+  function scanAttacks(node: HierarchicalNode) {
+    if (node.metadata?.attacks) {
+      const srcPos = positions.get(node.id)
+      const tgtPos = positions.get(node.metadata.attacks)
+      if (srcPos && tgtPos) {
+        layoutEdges.push({
+          fromId: node.id,
+          toId: node.metadata.attacks,
+          x1: srcPos.x,
+          y1: srcPos.y,
+          x2: tgtPos.x,
+          y2: tgtPos.y,
+          isWeak: false,
+          isAttack: true,
+          attackType: node.metadata.attack_type ?? 'Rebuttal',
+        })
+      }
+    }
+    for (const child of node.children) scanAttacks(child)
+  }
+  for (const root of roots) scanAttacks(root)
 
   return { layoutNodes, layoutEdges }
 }
@@ -206,17 +233,41 @@ export function DependencyGraph({
               transformOrigin: '0 0',
             }}
           >
+            <defs>
+              <marker id="attack-arrow" viewBox="0 0 10 10" refX="10" refY="5"
+                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-blood)" />
+              </marker>
+            </defs>
             {layoutEdges.map((edge, i) => (
-              <line
-                key={`edge-${i}`}
-                x1={edge.x1}
-                y1={edge.y1}
-                x2={edge.x2}
-                y2={edge.y2}
-                stroke={edge.isWeak ? 'var(--color-rust)' : 'var(--color-border)'}
-                strokeWidth={1}
-                strokeDasharray={edge.isWeak ? '4 2' : 'none'}
-              />
+              <g key={`edge-${i}`}>
+                <line
+                  x1={edge.x1}
+                  y1={edge.y1}
+                  x2={edge.x2}
+                  y2={edge.y2}
+                  stroke={
+                    edge.isAttack ? 'var(--color-blood)'
+                    : edge.isWeak ? 'var(--color-rust)'
+                    : 'var(--color-border)'
+                  }
+                  strokeWidth={edge.isAttack ? 1.5 : 1}
+                  strokeDasharray={edge.isAttack ? '6 3' : edge.isWeak ? '4 2' : 'none'}
+                  markerEnd={edge.isAttack ? 'url(#attack-arrow)' : undefined}
+                />
+                {edge.isAttack && edge.attackType && (
+                  <text
+                    x={(edge.x1 + edge.x2) / 2}
+                    y={(edge.y1 + edge.y2) / 2 - 4}
+                    textAnchor="middle"
+                    fill="var(--color-blood)"
+                    fontSize={8}
+                    fontFamily="'JetBrains Mono', monospace"
+                  >
+                    {edge.attackType}
+                  </text>
+                )}
+              </g>
             ))}
 
             {layoutNodes.map(ln => {

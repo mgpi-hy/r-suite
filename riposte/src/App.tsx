@@ -8,8 +8,13 @@ import { AnalysisPanel } from './components/AnalysisPanel'
 import { Sidebar } from './components/Sidebar'
 import { useWhatIf, WhatIfToggle } from './components/WhatIfMode'
 import { ExportImport } from './components/ExportImport'
+import { SpeechPanel } from './components/SpeechPanel'
+import { BlockLibrary } from './components/BlockLibrary'
+import { ParadigmEditor } from './components/ParadigmEditor'
+import { Settings } from './components/Settings'
 import { getDomain } from './engine/domains'
 import { useHistory } from './hooks/useHistory'
+import { saveCustomParadigm } from './engine/store'
 import {
   initEngine,
   isEngineReady,
@@ -31,6 +36,7 @@ import type {
   HierarchicalNode,
   EngineResult,
   ParadigmPreset,
+  SpeechEntry,
 } from './engine/types'
 import { createTemplateCase } from './engine/templateCase'
 
@@ -43,7 +49,7 @@ function deepCloneWithNewIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
 }
 
 type ActiveView = 'outline' | 'flow' | 'graph'
-type RightPanel = 'detail' | 'analysis'
+type RightPanel = 'detail' | 'analysis' | 'speech' | 'blocks'
 
 function App() {
   // Engine state
@@ -65,6 +71,8 @@ function App() {
   const [paradigm, setParadigm] = useState<string>('tabula_rasa')
   const [availableParadigms, setAvailableParadigms] = useState<ParadigmPreset[]>([])
   const [showExport, setShowExport] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [showParadigmEditor, setShowParadigmEditor] = useState(false)
 
   // What-If mode
   const whatIf = useWhatIf(
@@ -72,7 +80,7 @@ function App() {
     (filteredNodes) => {
       if (!isEngineReady()) return null
       try {
-        loadTree(filteredNodes)
+        loadTree(filteredNodes, currentCase?.meta.id, currentCase?.meta.domain)
         const result = evaluate()
         setEngineResult(result)
         return result
@@ -164,7 +172,7 @@ function App() {
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
     syncTimerRef.current = setTimeout(() => {
       try {
-        loadTree(currentCase.nodes)
+        loadTree(currentCase.nodes, currentCase.meta.id, currentCase.meta.domain)
         setEngineResult(evaluate())
       } catch (err) {
         console.error('Engine sync failed:', err)
@@ -292,11 +300,61 @@ function App() {
     })
     if (currentCase) {
       try {
-        loadTree(currentCase.nodes)
+        loadTree(currentCase.nodes, currentCase.meta.id, currentCase.meta.domain)
         setEngineResult(evaluate())
       } catch {}
     }
   }, [currentCase])
+
+  // ---- Speech handlers ----
+  const handleAddSpeech = useCallback((speech: Omit<SpeechEntry, 'id' | 'timestamp'>) => {
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      const entry: SpeechEntry = {
+        ...speech,
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+      }
+      return { ...prev, speeches: [...(prev.speeches ?? []), entry] }
+    })
+  }, [])
+
+  const handleDeleteSpeech = useCallback((id: string) => {
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      return { ...prev, speeches: (prev.speeches ?? []).filter(s => s.id !== id) }
+    })
+  }, [])
+
+  // ---- Domain switch ----
+  const handleChangeDomain = useCallback((domain: string) => {
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      return { ...prev, meta: { ...prev.meta, domain } }
+    })
+    initParadigms(domain)
+  }, [])
+
+  // ---- Block insert ----
+  const handleInsertBlock = useCallback((blockNodes: HierarchicalNode[]) => {
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      if (selectedNodeId) {
+        // Insert as children of selected node
+        return {
+          ...prev,
+          nodes: updateNodeInTree(prev.nodes, selectedNodeId, {
+            children: [
+              ...(findNode(prev.nodes, selectedNodeId)?.children ?? []),
+              ...blockNodes,
+            ],
+          } as any),
+        }
+      }
+      // Insert as root siblings
+      return { ...prev, nodes: [...prev.nodes, ...blockNodes] }
+    })
+  }, [selectedNodeId])
 
   // ---- Loading / Error ----
   if (engineLoading) {
@@ -362,6 +420,12 @@ function App() {
           export
         </button>
         <button
+          onClick={() => setShowSettings(true)}
+          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer uppercase tracking-wider"
+        >
+          settings
+        </button>
+        <button
           onClick={() => setSidebarCollapsed(c => !c)}
           className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer"
         >
@@ -385,12 +449,15 @@ function App() {
             <Sidebar
               cases={caseList}
               currentCaseId={currentCase?.meta.id ?? null}
+              currentDomain={currentCase?.meta.domain ?? 'ld'}
               paradigm={paradigm}
               paradigms={availableParadigms}
               onSelectCase={handleSelectCase}
               onNewCase={handleNewCase}
               onDeleteCase={handleDeleteCase}
               onSetParadigm={handleSetParadigm}
+              onChangeDomain={handleChangeDomain}
+              onOpenParadigmEditor={() => setShowParadigmEditor(true)}
               collapsed={sidebarCollapsed}
               onToggleCollapse={() => setSidebarCollapsed(c => !c)}
             />
@@ -457,7 +524,7 @@ function App() {
         {/* Right panel */}
         <div className="flex flex-col overflow-hidden">
           <div className="flex border-b border-border shrink-0">
-            {(['detail', 'analysis'] as const).map(tab => (
+            {(['detail', 'analysis', 'speech', 'blocks'] as const).map(tab => (
               <button
                 key={tab}
                 onClick={() => setRightPanel(tab)}
@@ -476,6 +543,7 @@ function App() {
             <div ref={detailRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
               <NodeDetail
                 node={selectedNode}
+                allNodes={currentCase?.nodes ?? []}
                 domain={currentCase?.meta.domain}
                 onUpdate={handleNodeDetailUpdate}
               />
@@ -490,6 +558,29 @@ function App() {
                 selectedId={selectedNodeId}
                 onSelect={setSelectedNodeId}
                 onSimulate={handleSimulate}
+              />
+            </div>
+          )}
+
+          {rightPanel === 'speech' && (
+            <div className="flex-1 overflow-auto outline-none">
+              <SpeechPanel
+                speeches={currentCase?.speeches ?? []}
+                onAddSpeech={handleAddSpeech}
+                onDeleteSpeech={handleDeleteSpeech}
+                selectedId={selectedNodeId}
+                onSelect={setSelectedNodeId}
+              />
+            </div>
+          )}
+
+          {rightPanel === 'blocks' && (
+            <div className="flex-1 overflow-auto outline-none">
+              <BlockLibrary
+                domain={currentCase?.meta.domain ?? 'ld'}
+                selectedNode={selectedNode}
+                allNodes={currentCase?.nodes ?? []}
+                onInsertBlock={handleInsertBlock}
               />
             </div>
           )}
@@ -531,6 +622,22 @@ function App() {
         }}
         isOpen={showExport}
         onClose={() => setShowExport(false)}
+      />
+
+      <Settings
+        isOpen={showSettings}
+        onClose={() => setShowSettings(false)}
+      />
+
+      <ParadigmEditor
+        isOpen={showParadigmEditor}
+        onClose={() => setShowParadigmEditor(false)}
+        onSave={async (custom) => {
+          await saveCustomParadigm({ ...custom, custom: true })
+          setAvailableParadigms(prev => [...prev, custom])
+          handleSetParadigm(custom.id)
+          setShowParadigmEditor(false)
+        }}
       />
     </div>
   )

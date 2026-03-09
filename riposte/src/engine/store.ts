@@ -1,5 +1,8 @@
 import { get, set, keys, del } from 'idb-keyval'
-import type { Case, CaseMetadata, HierarchicalNode, EngineResult, ParadigmPreset } from './types'
+import type {
+  Case, CaseMetadata, HierarchicalNode, EngineResult, ParadigmPreset,
+  ArgumentNode, Relation, CaseDocument, Block,
+} from './types'
 
 // ============================================================
 // WASM Engine Wrapper
@@ -19,9 +22,98 @@ export function isEngineReady(): boolean {
   return engine !== null
 }
 
-export function loadTree(roots: HierarchicalNode[]): void {
+export function loadTree(roots: HierarchicalNode[], caseId?: string, domain?: string): void {
   if (!engine) throw new Error('Engine not initialized')
-  engine.load_hierarchical(JSON.stringify(roots))
+  // Check if any node has attack metadata; if so, use flat document API
+  const hasAttacks = hasAttackMetadata(roots)
+  if (hasAttacks) {
+    const doc = buildFlatDocument(roots, caseId ?? crypto.randomUUID(), domain ?? 'ld')
+    engine.load(JSON.stringify(doc))
+  } else {
+    engine.load_hierarchical(JSON.stringify(roots))
+  }
+}
+
+function hasAttackMetadata(nodes: HierarchicalNode[]): boolean {
+  for (const n of nodes) {
+    if (n.metadata?.attacks) return true
+    if (hasAttackMetadata(n.children)) return true
+  }
+  return false
+}
+
+export function buildFlatDocument(
+  roots: HierarchicalNode[],
+  caseId: string,
+  domain: string,
+): CaseDocument {
+  const nodes: ArgumentNode[] = []
+  const relations: Relation[] = []
+
+  function walkTree(node: HierarchicalNode, parentId: string | null) {
+    nodes.push({
+      id: node.id,
+      node_type: node.node_type,
+      label: node.label,
+      body: node.body,
+      source: node.source,
+      impact_weights: node.impact_weights,
+      metadata: node.metadata,
+    })
+
+    // Support relation: child supports parent
+    if (parentId) {
+      relations.push({
+        id: crypto.randomUUID(),
+        source: node.id,
+        target: parentId,
+        relation_type: 'Support',
+        label: null,
+        weight: 1.0,
+        confidence: node.relation_confidence ?? 1.0,
+        authority: node.relation_authority ?? 1.0,
+      })
+    }
+
+    // Attack relation from metadata
+    if (node.metadata?.attacks) {
+      const attackType = node.metadata.attack_type ?? 'Rebuttal'
+      let relationType: any = attackType
+      if (attackType === 'Turn') {
+        relationType = { Turn: { coopted_warrant: node.metadata.turn_warrant ?? node.id } }
+      } else if (attackType === 'Kritik') {
+        const deps = node.metadata.kritik_deps ? node.metadata.kritik_deps.split(',') : []
+        relationType = { Kritik: { framework_dependent_nodes: deps } }
+      }
+
+      relations.push({
+        id: crypto.randomUUID(),
+        source: node.id,
+        target: node.metadata.attacks,
+        relation_type: relationType,
+        label: `${attackType}: ${node.label}`,
+        weight: 1.0,
+        confidence: node.relation_confidence ?? 1.0,
+        authority: node.relation_authority ?? 1.0,
+      })
+    }
+
+    for (const child of node.children) {
+      walkTree(child, node.id)
+    }
+  }
+
+  for (const root of roots) {
+    walkTree(root, null)
+  }
+
+  return {
+    id: caseId,
+    title: '',
+    domain,
+    nodes,
+    relations,
+  }
 }
 
 export function evaluate(): EngineResult {
@@ -75,6 +167,61 @@ export async function listCases(): Promise<CaseMetadata[]> {
   }
   cases.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
   return cases
+}
+
+// ============================================================
+// Block Library Persistence
+// ============================================================
+
+export async function saveBlock(block: Block): Promise<void> {
+  await set(`block:${block.id}`, block)
+}
+
+export async function loadBlock(blockId: string): Promise<Block | null> {
+  try {
+    return (await get<Block>(`block:${blockId}`)) ?? null
+  } catch {
+    return null
+  }
+}
+
+export async function deleteBlock(blockId: string): Promise<void> {
+  await del(`block:${blockId}`)
+}
+
+export async function listBlocks(): Promise<Block[]> {
+  const allKeys = await keys()
+  const blockKeys = (allKeys as string[]).filter(k => k.startsWith('block:'))
+  const blocks: Block[] = []
+  for (const key of blockKeys) {
+    const data = await get<Block>(key)
+    if (data) blocks.push(data)
+  }
+  blocks.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  return blocks
+}
+
+// ============================================================
+// Custom Paradigm Persistence
+// ============================================================
+
+export async function saveCustomParadigm(paradigm: ParadigmPreset & { custom?: boolean }): Promise<void> {
+  await set(`paradigm:${paradigm.id}`, paradigm)
+}
+
+export async function listCustomParadigms(): Promise<ParadigmPreset[]> {
+  const allKeys = await keys()
+  const pKeys = (allKeys as string[]).filter(k => k.startsWith('paradigm:'))
+  const paradigms: ParadigmPreset[] = []
+  for (const key of pKeys) {
+    const data = await get<ParadigmPreset>(key)
+    if (data) paradigms.push(data)
+  }
+  return paradigms
+}
+
+export async function deleteCustomParadigm(id: string): Promise<void> {
+  await del(`paradigm:${id}`)
 }
 
 // ============================================================

@@ -153,7 +153,94 @@ export interface ParadigmPreset {
   description: string
 }
 
-// Case metadata for the case list
+// ============================================================
+// Attack Relations (Phase C)
+// ============================================================
+
+export type RelationType =
+  | 'Support'
+  | 'Rebuttal'
+  | 'Undercut'
+  | { Turn: { coopted_warrant: string } }
+  | { Kritik: { framework_dependent_nodes: string[] } }
+  | 'Outweighs'
+
+export type SimpleAttackType = 'Rebuttal' | 'Undercut' | 'Turn' | 'Kritik' | 'Outweighs'
+
+export const ATTACK_TYPES: { id: SimpleAttackType; label: string; description: string }[] = [
+  { id: 'Rebuttal', label: 'Rebuttal', description: 'Direct attack on a claim' },
+  { id: 'Undercut', label: 'Undercut', description: 'Attack on the inferential link' },
+  { id: 'Turn', label: 'Turn', description: 'Co-opt warrant for your position' },
+  { id: 'Kritik', label: 'Kritik', description: 'Framework-level attack' },
+  { id: 'Outweighs', label: 'Outweighs', description: 'Impact comparison' },
+]
+
+export interface ArgumentNode {
+  id: string
+  node_type: NodeType | null
+  label: string
+  body: string | null
+  source: string | null
+  impact_weights: ImpactWeights | null
+  metadata?: Record<string, string>
+}
+
+export interface Relation {
+  id: string
+  source: string
+  target: string
+  relation_type: RelationType
+  label: string | null
+  weight?: number
+  confidence?: number
+  authority?: number
+}
+
+export interface CaseDocument {
+  id: string
+  title: string
+  domain: string
+  nodes: ArgumentNode[]
+  relations: Relation[]
+  constraints?: GroupConstraint[]
+}
+
+export interface GroupConstraint {
+  parent: string
+  mode: AggregationMode
+  applies_to_roles?: NodeRole[]
+}
+
+// ============================================================
+// Round & Speech Tracking (Phase D)
+// ============================================================
+
+export interface SpeechEntry {
+  id: string
+  speech: string        // 'AC1', 'NC1', 'AR1', '1AC', '1NC', '2AC', etc.
+  side: string
+  nodes: HierarchicalNode[]
+  timestamp: string
+}
+
+// ============================================================
+// Block Library (Phase E)
+// ============================================================
+
+export interface Block {
+  id: string
+  name: string
+  domain: string
+  category: string
+  tags: string[]
+  nodes: HierarchicalNode[]
+  createdAt: string
+}
+
+// ============================================================
+// Case metadata
+// ============================================================
+
 export interface CaseMetadata {
   id: string
   title: string
@@ -167,4 +254,5 @@ export interface CaseMetadata {
 export interface Case {
   meta: CaseMetadata
   nodes: HierarchicalNode[]
+  speeches?: SpeechEntry[]
 }

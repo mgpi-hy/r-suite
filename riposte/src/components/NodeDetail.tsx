@@ -1,14 +1,17 @@
 import type { HierarchicalNode, NodeType } from '../engine/types'
+import { ATTACK_TYPES } from '../engine/types'
 import { getDomain, type DomainNodeType } from '../engine/domains'
 import { getAllSchemes } from '../engine/schemes'
+import { flattenTree } from '../engine/store'
 
 interface NodeDetailProps {
   node: HierarchicalNode | null
+  allNodes: HierarchicalNode[]
   domain?: string
   onUpdate: (update: Partial<HierarchicalNode>) => void
 }
 
-export function NodeDetail({ node, domain = 'ld', onUpdate }: NodeDetailProps) {
+export function NodeDetail({ node, allNodes, domain = 'ld', onUpdate }: NodeDetailProps) {
   const domainDef = getDomain(domain)
   const nodeTypes: DomainNodeType[] = domainDef?.nodeTypes ?? []
   const schemes = getAllSchemes()
@@ -231,6 +234,68 @@ export function NodeDetail({ node, domain = 'ld', onUpdate }: NodeDetailProps) {
               )
             })}
           </div>
+        </div>
+
+        {/* Attack Relation */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Attacks
+          </label>
+          <select
+            value={node.metadata?.attacks ?? ''}
+            onChange={(e) => {
+              const target = e.target.value
+              if (target) {
+                onUpdate({
+                  metadata: {
+                    ...node.metadata,
+                    attacks: target,
+                    attack_type: node.metadata?.attack_type ?? 'Rebuttal',
+                  },
+                })
+              } else {
+                const { attacks: _a, attack_type: _b, ...rest } = node.metadata ?? {}
+                onUpdate({ metadata: rest })
+              }
+            }}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono cursor-pointer"
+          >
+            <option value="">-- none --</option>
+            {flattenTree(allNodes).filter(({ node: n }) => n.id !== node.id).map(({ node: n, depth }) => (
+              <option key={n.id} value={n.id}>
+                {'  '.repeat(depth)}{n.label || '(untitled)'}
+              </option>
+            ))}
+          </select>
+          {node.metadata?.attacks && (
+            <div className="mt-1 space-y-1">
+              <select
+                value={node.metadata.attack_type ?? 'Rebuttal'}
+                onChange={(e) => {
+                  onUpdate({
+                    metadata: { ...node.metadata, attack_type: e.target.value },
+                  })
+                }}
+                className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono cursor-pointer"
+              >
+                {ATTACK_TYPES.map(at => (
+                  <option key={at.id} value={at.id}>{at.label}</option>
+                ))}
+              </select>
+              <div className="text-[10px] text-fg-dim">
+                {ATTACK_TYPES.find(at => at.id === (node.metadata?.attack_type ?? 'Rebuttal'))?.description}
+              </div>
+              <button
+                className="text-[9px] text-blood hover:text-fg border border-border px-2 py-0.5"
+                onClick={() => {
+                  const { attacks: _a, attack_type: _b, ...rest } = node.metadata ?? {}
+                  onUpdate({ metadata: rest })
+                }}
+              >
+                Clear Attack
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Effective Strength */}
