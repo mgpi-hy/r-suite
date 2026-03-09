@@ -307,7 +307,7 @@ export function EtymologyGraph({
             left: tooltip.x,
             top: tooltip.y,
             transform: "translate(-50%, -100%)",
-            background: "rgba(15, 18, 18, 0.95)",
+            background: "var(--color-bg-secondary)",
             color: "var(--color-fg-bright)",
             border: "1px solid var(--color-border)",
             fontSize: 12,

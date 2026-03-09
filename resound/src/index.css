@@ -86,7 +86,7 @@ body {
 
 ::selection {
   background-color: var(--color-selection);
-  color: #ffffff;
+  color: var(--color-fg-bright);
 }
 
 /* Scrollbar styling matching website */
@@ -100,7 +100,7 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background: var(--color-pine-dim);
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {

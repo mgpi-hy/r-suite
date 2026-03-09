@@ -90,7 +90,7 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
         />
         {loading && (
           <div className="absolute right-4 top-1/2 -translate-y-1/2">
-            <div className="w-4 h-4 border-2 border-[var(--color-ink-faint)] border-t-[var(--color-ink)] rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[var(--color-border)] border-t-[var(--color-fg)] animate-spin" />
           </div>
         )}
       </div>
@@ -105,8 +105,8 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
               onMouseEnter={() => setSelectedIndex(i)}
               className={`px-5 py-2 cursor-pointer font-mono text-sm transition-colors ${
                 i === selectedIndex
-                  ? 'bg-[rgba(90,158,158,0.15)] text-[var(--color-pine-bright)]'
-                  : 'text-[var(--color-fg)] hover:bg-[rgba(90,158,158,0.1)]'
+                  ? 'bg-[var(--color-pine-dim)]/20 text-[var(--color-pine-bright)]'
+                  : 'text-[var(--color-fg)] hover:bg-[var(--color-pine-dim)]/10'
               }`}
             >
               {word}

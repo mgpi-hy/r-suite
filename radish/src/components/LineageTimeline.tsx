@@ -23,7 +23,7 @@ export function LineageTimeline({ stages, onStageClick, selectedStage }: Lineage
       {/* Vertical connecting line */}
       <div
         className="absolute left-[14px] top-6 bottom-6 w-px"
-        style={{ backgroundColor: '#2a3535' }}
+        style={{ backgroundColor: 'var(--color-border)' }}
       />
 
       {ordered.map((stage, i) => {

@@ -56,10 +56,10 @@ const REDDIT_ACCOUNT_COLORS: Record<string, string> = {
 };
 
 const tooltipStyle = {
-  backgroundColor: COLORS.bgSecondary,
-  border: `1px solid ${COLORS.border}`,
+  backgroundColor: 'var(--color-bg-secondary)',
+  border: '1px solid var(--color-border)',
   borderRadius: 0,
-  color: COLORS.text,
+  color: 'var(--color-fg)',
   fontSize: 12,
   fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
 };

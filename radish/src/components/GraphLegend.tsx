@@ -1,7 +1,7 @@
 import type { LanguageFamily } from "../engine/types";
 import { FAMILY_COLORS } from "../engine/types";
 
-const FONT = "Inter, system-ui, sans-serif";
+const FONT = "'JetBrains Mono', 'IBM Plex Mono', monospace";
 
 const EDGE_TYPES: { label: string; dash: string }[] = [
   { label: "Inherited / Derived", dash: "" },
@@ -20,14 +20,12 @@ export function GraphLegend({ families }: GraphLegendProps) {
     <div
       className="absolute bottom-3 right-3 z-10"
       style={{
-        background: "rgba(250, 246, 240, 0.92)",
-        border: "1px solid rgba(0,0,0,0.08)",
-        borderRadius: 8,
+        background: "var(--color-bg-secondary)",
+        border: "1px solid var(--color-border)",
         padding: "10px 14px",
         fontFamily: FONT,
         fontSize: 11,
         color: "var(--color-fg-dim)",
-        backdropFilter: "blur(6px)",
         maxWidth: 180,
       }}
     >
@@ -41,7 +39,6 @@ export function GraphLegend({ families }: GraphLegendProps) {
               display: "inline-block",
               width: 12,
               height: 12,
-              borderRadius: 3,
               background: FAMILY_COLORS[f],
               flexShrink: 0,
             }}
