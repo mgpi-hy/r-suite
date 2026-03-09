@@ -402,7 +402,7 @@ function App() {
               </div>
 
               {error && (
-                <div className="mx-6 mb-2 px-4 py-3 bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic shrink-0">
+                <div className="mx-6 mb-2 px-4 py-3 bg-[var(--color-bg-secondary)] border-l-2 border-[var(--color-rust)] text-[var(--color-fg)] text-sm font-mono shrink-0">
                   {error}
                 </div>
               )}
@@ -456,15 +456,15 @@ function App() {
             /* Empty state */
             <div className="flex-1 flex flex-col items-center justify-center px-6">
               <div className="w-full max-w-xl -mt-20">
-                <h2 className="font-mono text-2xl font-bold tracking-[0.3em] text-center mb-2 text-[var(--color-fg-bright)] uppercase">
+                <h2 className="font-mono text-sm font-bold tracking-[0.3em] text-center mb-1 text-[var(--color-fg-bright)] uppercase">
                   EXPLORE WORD ORIGINS
                 </h2>
-                <p className="text-center text-[var(--color-fg-dim)] text-xs tracking-wider mb-8">
+                <p className="text-center text-[var(--color-fg-dim)] font-mono text-xs tracking-wider mb-8">
                   Search any word to see its ancestry, cognates, and morphology.
                 </p>
                 <SearchBar onSearch={doLookup} loading={loading} />
                 {error && (
-                  <div className="mt-4 px-4 py-3 bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic">
+                  <div className="mt-4 px-4 py-3 bg-[var(--color-bg-secondary)] border-l-2 border-[var(--color-rust)] text-[var(--color-fg)] text-sm font-mono">
                     {error}
                   </div>
                 )}
@@ -473,8 +473,8 @@ function App() {
                     <button
                       key={w}
                       onClick={() => doLookup(w)}
-                      className="px-3 py-1.5 text-sm font-mono border border-[var(--color-border)]
-                        text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]
+                      className="px-3 py-1.5 text-xs font-mono border border-[var(--color-border)]
+                        text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)] hover:border-[var(--color-cyan)]
                         transition-colors cursor-pointer"
                     >
                       {w}
@@ -485,7 +485,7 @@ function App() {
             </div>
           )
         ) : (
-          <div className="flex-1 flex flex-col items-center px-6 py-4 overflow-y-auto">
+          <div className="flex-1 px-6 py-4 overflow-y-auto">
             <PuzzleGame />
           </div>
         )}

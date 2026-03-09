@@ -35,7 +35,7 @@ export function DetailCard({ word }: DetailCardProps) {
     <div className="space-y-4" style={{ overflowWrap: 'break-word', wordBreak: 'break-word' }}>
       {/* Header */}
       <div>
-        <h2 className="font-mono text-xl font-bold tracking-tight text-[var(--color-pine-bright)]">
+        <h2 className="font-mono text-base font-bold tracking-tight text-[var(--color-fg-bright)]">
           {word.lemma}
         </h2>
         {word.pronunciation && (

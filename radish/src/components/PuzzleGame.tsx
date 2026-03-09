@@ -66,8 +66,8 @@ function TileComponent({
     <button
       onClick={onClick}
       className={`
-        relative border-2 cursor-pointer
-        transition-all hover:shadow-md active:translate-y-px
+        relative border cursor-pointer
+        transition-all active:translate-y-px
         bg-[var(--color-bg-secondary)] hover:bg-[rgba(90,158,158,0.1)]
         ${borderClass}
         ${selected ? 'ring-2 ring-[var(--color-pine)] shadow-md' : ''}
@@ -78,7 +78,7 @@ function TileComponent({
     >
       {tile.rarity !== 'common' && (
         <div className="absolute -top-1 -right-1 w-2 h-2" style={{
-          backgroundColor: tile.rarity === 'rare' ? '#c9b896' : '#5a6868',
+          backgroundColor: tile.rarity === 'rare' ? 'var(--color-amber)' : 'var(--color-fg-dim)',
         }} />
       )}
 
@@ -110,7 +110,7 @@ function AssembledPreview({ tiles }: { tiles: MorphemeTile[] }) {
     .join('')
   return (
     <div className="mt-2 text-center">
-      <span className="font-mono text-2xl font-bold tracking-tight text-[var(--color-pine-bright)]">
+      <span className="font-mono text-base font-bold tracking-tight text-[var(--color-cyan)]">
         {word}
       </span>
     </div>
@@ -126,7 +126,7 @@ function ScoreBar({ score, puzzleNumber }: { score: number; puzzleNumber: number
         <span className="font-mono text-sm text-[var(--color-fg-dim)]">
           {puzzleNumber}/{TOTAL_PUZZLES}
         </span>
-        <span className="font-mono text-xs uppercase tracking-wider text-[var(--color-pine)]">
+        <span className="font-mono text-xs uppercase tracking-wider text-[var(--color-cyan)]">
           {tierLabel}
         </span>
         <span className="font-mono text-xs text-[var(--color-fg-dim)]">
@@ -142,29 +142,33 @@ function ScoreBar({ score, puzzleNumber }: { score: number; puzzleNumber: number
 
 function StartScreen({ onBegin }: { onBegin: () => void }) {
   return (
-    <div className="max-w-md mx-auto text-center py-16">
-      <h1 className="font-mono text-4xl font-bold text-[var(--color-pine-bright)] mb-3">
-        Root Forge
+    <div className="max-w-lg mx-auto py-10 px-4">
+      <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase text-[var(--color-fg-bright)] mb-1">
+        ROOT FORGE
       </h1>
-      <p className="font-mono text-sm text-[var(--color-fg-dim)] mb-1">
-        20 puzzles. Build words from morphemes.
+      <p className="font-mono text-xs text-[var(--color-fg-dim)] mb-6">
+        20 puzzles. Build words from morphemes. Difficulty scales from doublets to quints.
       </p>
-      <p className="font-mono text-xs text-[var(--color-fg-dim)] mb-8">
-        Difficulty scales from 2-morpheme to 5-morpheme constructions.
-      </p>
-      <div className="flex flex-col gap-2 items-center mb-8">
-        {[2, 3, 4, 5].map(mc => (
-          <div key={mc} className="font-mono text-xs text-[var(--color-fg-dim)] flex items-center gap-2">
-            <span className="w-16 text-right text-[var(--color-pine)]">{TIER_LABELS[mc]}</span>
-            <span className="text-[var(--color-border)]">|</span>
-            <span>{mc} morphemes x 5 puzzles</span>
-          </div>
-        ))}
+
+      <div className="border border-[var(--color-border)] bg-[var(--color-bg-secondary)] mb-6">
+        <div className="px-3 py-1.5 border-b border-[var(--color-border)]">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)]">Structure</span>
+        </div>
+        <div className="px-3 py-2 space-y-1">
+          {[2, 3, 4, 5].map(mc => (
+            <div key={mc} className="font-mono text-xs text-[var(--color-fg-dim)] flex items-center gap-2">
+              <span className="w-16 text-right text-[var(--color-cyan)]">{TIER_LABELS[mc]}</span>
+              <span className="text-[var(--color-border)]">|</span>
+              <span>{mc} morphemes x 5 puzzles</span>
+            </div>
+          ))}
+        </div>
       </div>
+
       <button
         onClick={onBegin}
-        className="px-8 py-3 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
-          font-mono text-base font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
+        className="px-6 py-2 border border-[var(--color-border)] text-[var(--color-fg-bright)] bg-transparent
+          font-mono text-xs uppercase tracking-wider hover:border-[var(--color-cyan)] hover:text-[var(--color-cyan)] transition-colors cursor-pointer"
       >
         Begin
       </button>
@@ -191,48 +195,46 @@ function FinalScreen({
   else grade = 'Seedling'
 
   return (
-    <div className="max-w-md mx-auto text-center py-8">
+    <div className="max-w-lg mx-auto py-6 px-4">
       {/* Screenshot-friendly card */}
-      <div className="border-2 border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6 mb-6">
-        <h2 className="font-mono text-sm uppercase tracking-wider text-[var(--color-fg-dim)] mb-2">
-          Root Forge
-        </h2>
-        <div className="font-mono text-5xl font-bold text-[var(--color-pine-bright)] mb-1">
-          {score}
+      <div className="border border-[var(--color-border)] bg-[var(--color-bg-secondary)] mb-6">
+        <div className="px-4 py-2 border-b border-[var(--color-border)] flex items-center justify-between">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)]">Results</span>
+          <span className="font-mono text-xs text-[var(--color-amber)]">{grade}</span>
         </div>
-        <div className="font-mono text-sm text-[var(--color-fg-dim)] mb-4">
-          of {MAX_SCORE} ({pct}%)
-        </div>
-        <div className="font-mono text-lg text-[var(--color-sand-bright)] mb-5">
-          {grade}
-        </div>
+        <div className="px-4 py-4">
+          <div className="flex items-baseline gap-2 mb-4">
+            <span className="font-mono text-2xl font-bold text-[var(--color-fg-bright)]">{score}</span>
+            <span className="font-mono text-xs text-[var(--color-fg-dim)]">/ {MAX_SCORE} ({pct}%)</span>
+          </div>
 
-        <div className="border-t border-[var(--color-border)] pt-4">
-          <div className="grid grid-cols-4 gap-2">
-            {[2, 3, 4, 5].map(mc => {
-              const ts = tierScores[mc] || { earned: 0, possible: 0, correctMorphemes: 0, totalMorphemes: 0 }
-              return (
-                <div key={mc} className="text-center">
-                  <div className="font-mono text-xs uppercase text-[var(--color-fg-dim)] mb-1">
-                    {TIER_LABELS[mc]}
+          <div className="border-t border-[var(--color-border)] pt-3">
+            <div className="grid grid-cols-4 gap-2">
+              {[2, 3, 4, 5].map(mc => {
+                const ts = tierScores[mc] || { earned: 0, possible: 0, correctMorphemes: 0, totalMorphemes: 0 }
+                return (
+                  <div key={mc}>
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)] mb-1">
+                      {TIER_LABELS[mc]}
+                    </div>
+                    <div className="font-mono text-sm text-[var(--color-fg-bright)]">
+                      {ts.correctMorphemes}/{ts.totalMorphemes}
+                    </div>
+                    <div className="font-mono text-[10px] text-[var(--color-fg-dim)]">
+                      {ts.earned} pts
+                    </div>
                   </div>
-                  <div className="font-mono text-lg text-[var(--color-fg-bright)]">
-                    {ts.correctMorphemes}/{ts.totalMorphemes}
-                  </div>
-                  <div className="font-mono text-xs text-[var(--color-fg-dim)]">
-                    {ts.earned} pts
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
 
       <button
         onClick={onPlayAgain}
-        className="px-8 py-3 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
-          font-mono text-base font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
+        className="px-6 py-2 border border-[var(--color-border)] text-[var(--color-fg-bright)] bg-transparent
+          font-mono text-xs uppercase tracking-wider hover:border-[var(--color-cyan)] hover:text-[var(--color-cyan)] transition-colors cursor-pointer"
       >
         Play Again
       </button>
@@ -346,7 +348,7 @@ export function PuzzleGame() {
           <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-0.5">
             Target meaning
           </p>
-          <p className="font-mono text-lg italic text-[var(--color-sand-bright)]">
+          <p className="font-mono text-sm italic text-[var(--color-amber)]">
             "{challenge.targetMeaning}"
           </p>
         </div>
@@ -373,7 +375,7 @@ export function PuzzleGame() {
       <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-1.5 font-mono">
         Your word {placed.length > 0 && <span className="normal-case italic">(click to remove)</span>}
       </p>
-      <div className="min-h-[60px] p-2.5 border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
+      <div className="min-h-[60px] p-2.5 border border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
         {placed.length === 0 ? (
           <span className="text-sm text-[var(--color-fg-dim)] italic font-mono">
             Click tiles above to start building
@@ -399,8 +401,8 @@ export function PuzzleGame() {
           <button
             onClick={handleSubmit}
             disabled={placed.length === 0 || !!result}
-            className="px-6 py-2 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
-              font-mono text-sm font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer
+            className="px-5 py-1.5 border border-[var(--color-border)] text-[var(--color-fg-bright)] bg-transparent
+              font-mono text-xs uppercase tracking-wider hover:border-[var(--color-cyan)] hover:text-[var(--color-cyan)] transition-colors cursor-pointer
               disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Check
@@ -419,8 +421,8 @@ export function PuzzleGame() {
           {result && (
             <button
               onClick={advancePuzzle}
-              className="px-5 py-2 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
-                font-mono text-sm font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
+              className="px-5 py-1.5 border border-[var(--color-border)] text-[var(--color-fg-bright)] bg-transparent
+                font-mono text-xs uppercase tracking-wider hover:border-[var(--color-cyan)] hover:text-[var(--color-cyan)] transition-colors cursor-pointer"
             >
               {puzzleNumber >= TOTAL_PUZZLES ? 'See Results' : 'Next'}
             </button>
