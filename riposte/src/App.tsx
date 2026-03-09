@@ -14,7 +14,7 @@ import { ParadigmEditor } from './components/ParadigmEditor'
 import { Settings } from './components/Settings'
 import { getDomain } from './engine/domains'
 import { useHistory } from './hooks/useHistory'
-import { saveCustomParadigm } from './engine/store'
+import { saveCustomParadigm, setParadigmCustom } from './engine/store'
 import {
   initEngine,
   isEngineReady,
@@ -201,19 +201,13 @@ function App() {
       if (e.ctrlKey && e.key === 's') { e.preventDefault(); if (currentCase) saveCase(currentCase) }
       if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
         e.preventDefault()
-        const prev = history.undo()
-        if (prev) {
-          history.prepareUndo(currentCase?.nodes ?? [])
-          setCurrentCase(c => c ? { ...c, nodes: prev } : c)
-        }
+        const prev = history.undo(currentCase?.nodes ?? [])
+        if (prev) setCurrentCase(c => c ? { ...c, nodes: prev } : c)
       }
       if (e.ctrlKey && e.shiftKey && e.key === 'Z') {
         e.preventDefault()
-        const next = history.redo()
-        if (next) {
-          history.pushState(currentCase?.nodes ?? [])
-          setCurrentCase(c => c ? { ...c, nodes: next } : c)
-        }
+        const next = history.redo(currentCase?.nodes ?? [])
+        if (next) setCurrentCase(c => c ? { ...c, nodes: next } : c)
       }
     }
     window.addEventListener('keydown', handleKey)
@@ -558,6 +552,7 @@ function App() {
                 selectedId={selectedNodeId}
                 onSelect={setSelectedNodeId}
                 onSimulate={handleSimulate}
+                onUpdateNodes={handleUpdateNodes}
               />
             </div>
           )}
@@ -634,8 +629,11 @@ function App() {
         onClose={() => setShowParadigmEditor(false)}
         onSave={async (custom) => {
           await saveCustomParadigm({ ...custom, custom: true })
+          // Set via raw JSON so engine knows the full paradigm definition
+          try { setParadigmCustom(JSON.stringify(custom)) } catch {}
           setAvailableParadigms(prev => [...prev, custom])
-          handleSetParadigm(custom.id)
+          setParadigm(custom.id)
+          setCurrentCase(prev => prev ? { ...prev, meta: { ...prev.meta, paradigm: custom.id } } : prev)
           setShowParadigmEditor(false)
         }}
       />

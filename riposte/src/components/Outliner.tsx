@@ -4,6 +4,7 @@ import { getNodeTypeLabel, getNodeTypeColor } from '../engine/types'
 import { createEmptyNode } from '../engine/store'
 import { getSlashCommands, getDomain } from '../engine/domains'
 import type { DomainNodeType } from '../engine/domains'
+import { hasApiKey, extractArguments } from '../engine/llm'
 
 interface OutlinerProps {
   nodes: HierarchicalNode[]
@@ -63,18 +64,15 @@ function getDepth(nodes: HierarchicalNode[], targetId: string, d: number = 0): n
 }
 
 // Slash command autocomplete dropdown
-function SlashMenu({ commands, filter, onSelect, onDismiss: _onDismiss }: {
+function SlashMenu({ commands, filter, selectedIdx, onSelect }: {
   commands: { command: string; nodeTypeId: string; label?: string; description?: string }[]
   filter: string
+  selectedIdx: number
   onSelect: (cmd: { command: string; nodeTypeId: string }) => void
-  onDismiss: () => void
 }) {
-  const [selectedIdx, setSelectedIdx] = useState(0)
   const filtered = commands.filter(c =>
     c.command.startsWith(filter) || (c.label && c.label.toLowerCase().includes(filter.slice(1)))
   )
-
-  useEffect(() => { setSelectedIdx(0) }, [filter])
 
   if (filtered.length === 0) return null
 
@@ -87,7 +85,6 @@ function SlashMenu({ commands, filter, onSelect, onDismiss: _onDismiss }: {
             i === selectedIdx ? 'bg-bg-secondary text-cyan' : 'text-fg-dim hover:bg-bg-secondary/50'
           }`}
           onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
-          onMouseEnter={() => setSelectedIdx(i)}
         >
           <span className="text-cyan">{cmd.command}</span>
           <span className="text-fg">{cmd.label}</span>
@@ -108,6 +105,7 @@ interface OutlinerRowProps {
   isWhatIfActive: boolean
   removedNodeIds: Set<string>
   slashFilter: string | null
+  slashIdx: number
   slashCommands: { command: string; nodeTypeId: string; label?: string }[]
   onSelect: (id: string | null) => void
   onToggleCollapse: (id: string) => void
@@ -117,7 +115,6 @@ interface OutlinerRowProps {
   onBlur: (id: string) => void
   onRemoveNode: (id: string) => void
   onSlashSelect: (id: string, cmd: { command: string; nodeTypeId: string }) => void
-  onSlashDismiss: () => void
   inputRefs: React.MutableRefObject<Map<string, HTMLInputElement>>
   activeSlashNodeId: string | null
 }
@@ -125,9 +122,9 @@ interface OutlinerRowProps {
 function OutlinerRow({
   node, depth, labeling, deadNodes, weakLinks, selectedId,
   collapsed, isWhatIfActive, removedNodeIds,
-  slashFilter, slashCommands,
+  slashFilter, slashIdx, slashCommands,
   onSelect, onToggleCollapse, onLabelChange, onKeyDown, onPaste, onBlur,
-  onRemoveNode, onSlashSelect, onSlashDismiss,
+  onRemoveNode, onSlashSelect,
   inputRefs, activeSlashNodeId,
 }: OutlinerRowProps) {
   const status = labeling[node.id] ?? 'Undecided'
@@ -148,7 +145,7 @@ function OutlinerRow({
     <>
       <div
         className={[
-          'flex items-center gap-2 py-0.5 border-l-2 cursor-pointer relative',
+          'flex items-center gap-2 py-0.5 border-l-2 cursor-pointer relative group',
           statusBorderColor,
           isDead ? 'opacity-40' : '',
           isRemoved ? 'opacity-30 line-through' : '',
@@ -207,8 +204,8 @@ function OutlinerRow({
           <SlashMenu
             commands={slashCommands}
             filter={slashFilter}
+            selectedIdx={slashIdx}
             onSelect={(cmd) => onSlashSelect(node.id, cmd)}
-            onDismiss={onSlashDismiss}
           />
         )}
       </div>
@@ -226,6 +223,7 @@ function OutlinerRow({
           isWhatIfActive={isWhatIfActive}
           removedNodeIds={removedNodeIds}
           slashFilter={slashFilter}
+          slashIdx={slashIdx}
           slashCommands={slashCommands}
           onSelect={onSelect}
           onToggleCollapse={onToggleCollapse}
@@ -235,7 +233,6 @@ function OutlinerRow({
           onBlur={onBlur}
           onRemoveNode={onRemoveNode}
           onSlashSelect={onSlashSelect}
-          onSlashDismiss={onSlashDismiss}
           inputRefs={inputRefs}
           activeSlashNodeId={activeSlashNodeId}
         />
@@ -255,6 +252,7 @@ export function Outliner({
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
   const [focusTarget, setFocusTarget] = useState<string | null>(null)
   const [slashState, setSlashState] = useState<{ nodeId: string; filter: string } | null>(null)
+  const [slashIdx, setSlashIdx] = useState(0)
 
   const domainDef = getDomain(domain)
   const slashCommands = getSlashCommands(domain).map(sc => {
@@ -285,6 +283,7 @@ export function Outliner({
     // Track slash command state
     if (label.startsWith('/') && label.length >= 1) {
       setSlashState({ nodeId: id, filter: label })
+      setSlashIdx(0)
     } else {
       setSlashState(null)
     }
@@ -308,9 +307,6 @@ export function Outliner({
     setFocusTarget(nodeId)
   }, [nodes, onUpdateNodes])
 
-  const handleSlashDismiss = useCallback(() => {
-    setSlashState(null)
-  }, [])
 
   const handlePaste = useCallback((e: React.ClipboardEvent, id: string) => {
     const text = e.clipboardData.getData('text/plain')
@@ -347,26 +343,48 @@ export function Outliner({
     }
   }, [nodes, onUpdateNodes, onSelect])
 
+  const nodesRef = useRef(nodes)
+  nodesRef.current = nodes
+
   const handleBlur = useCallback((id: string) => {
     // Auto-delete empty nodes on blur (slight delay to avoid race with click)
     setTimeout(() => {
-      const info = findParentAndIndex(nodes, id)
+      const current = nodesRef.current
+      const info = findParentAndIndex(current, id)
       if (!info) return
       const node = info.siblings[info.index]
       if (node.label === '' && node.children.length === 0 && !node.body && !node.source) {
         const newSiblings = info.siblings.filter((_, i) => i !== info.index)
-        const result = replaceSiblings(nodes, id, () => newSiblings)
+        const result = replaceSiblings(current, id, () => newSiblings)
         if (result) onUpdateNodes(result)
       }
     }, 150)
-  }, [nodes, onUpdateNodes])
+  }, [onUpdateNodes])
 
   const onKeyDown = useCallback((e: React.KeyboardEvent, id: string) => {
-    // Handle slash command selection via Enter/Tab when menu is open
+    // Handle slash command navigation when menu is open
     if (slashState && slashState.nodeId === id) {
+      const filtered = slashCommands.filter(c =>
+        c.command.startsWith(slashState.filter) || (c.label && c.label.toLowerCase().includes(slashState.filter.slice(1)))
+      )
       if (e.key === 'Escape') {
         e.preventDefault()
         setSlashState(null)
+        return
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setSlashIdx(i => Math.min(i + 1, filtered.length - 1))
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSlashIdx(i => Math.max(i - 1, 0))
+        return
+      }
+      if ((e.key === 'Enter' || e.key === 'Tab') && filtered.length > 0) {
+        e.preventDefault()
+        handleSlashSelect(id, filtered[Math.min(slashIdx, filtered.length - 1)])
         return
       }
     }
@@ -375,15 +393,6 @@ export function Outliner({
     if (!info) return
 
     if (e.key === 'Enter' && !e.shiftKey) {
-      // If slash menu is open and there's a match, select it
-      if (slashState && slashState.nodeId === id) {
-        const match = slashCommands.find(c => c.command.startsWith(slashState.filter))
-        if (match) {
-          e.preventDefault()
-          handleSlashSelect(id, match)
-          return
-        }
-      }
 
       e.preventDefault()
       const newNode = createEmptyNode(null)
@@ -489,11 +498,59 @@ export function Outliner({
     }
   }, [nodes, onUpdateNodes, onSelect, slashState, slashCommands, handleSlashSelect])
 
+  const [showExtract, setShowExtract] = useState(false)
+  const [extractText, setExtractText] = useState('')
+  const [extracting, setExtracting] = useState(false)
+
+  async function handleExtract() {
+    if (!extractText.trim()) return
+    setExtracting(true)
+    try {
+      const nodeTypes = domainDef?.nodeTypes?.map((t: DomainNodeType) => t.id) ?? []
+      const extracted = await extractArguments(extractText, domain, nodeTypes)
+      if (extracted.length > 0) {
+        onUpdateNodes([...nodes, ...extracted])
+      }
+      setExtractText('')
+      setShowExtract(false)
+    } catch (e: any) {
+      alert(e.message)
+    }
+    setExtracting(false)
+  }
+
   return (
     <div className="flex flex-col h-full">
-      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border">
-        Outline
+      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border flex items-center justify-between">
+        <span>Outline</span>
+        {hasApiKey() && (
+          <button
+            className="text-fg-dim hover:text-cyan font-mono text-[9px] uppercase"
+            onClick={() => setShowExtract(!showExtract)}
+          >
+            {showExtract ? '[cancel]' : '[extract]'}
+          </button>
+        )}
       </div>
+      {showExtract && (
+        <div className="p-2 border-b border-border space-y-2">
+          <textarea
+            value={extractText}
+            onChange={(e) => setExtractText(e.target.value)}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono resize-y min-h-[80px]"
+            rows={4}
+            placeholder="Paste argument text to extract structure..."
+            autoFocus
+          />
+          <button
+            className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5"
+            onClick={handleExtract}
+            disabled={extracting}
+          >
+            {extracting ? 'extracting...' : 'Extract Arguments'}
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto font-mono">
         {nodes.length === 0 ? (
           <div className="text-xs text-fg-dim p-4 text-center">
@@ -513,6 +570,7 @@ export function Outliner({
               isWhatIfActive={isWhatIfActive}
               removedNodeIds={removedNodeIds}
               slashFilter={slashState?.filter ?? null}
+              slashIdx={slashIdx}
               slashCommands={slashCommands}
               onSelect={onSelect}
               onToggleCollapse={onToggleCollapse}
@@ -522,7 +580,6 @@ export function Outliner({
               onBlur={handleBlur}
               onRemoveNode={onRemoveNode}
               onSlashSelect={handleSlashSelect}
-              onSlashDismiss={handleSlashDismiss}
               inputRefs={inputRefs}
               activeSlashNodeId={slashState?.nodeId ?? null}
             />

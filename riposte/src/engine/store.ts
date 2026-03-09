@@ -131,6 +131,11 @@ export function setParadigmById(id: string): void {
   engine.set_paradigm_by_id(id)
 }
 
+export function setParadigmCustom(paradigmJson: string): void {
+  if (!engine) throw new Error('Engine not initialized')
+  engine.set_paradigm(paradigmJson)
+}
+
 export function getParadigmsForDomain(domain: string): ParadigmPreset[] {
   if (!engine) return []
   return engine.get_paradigms_for_domain(domain) as ParadigmPreset[]

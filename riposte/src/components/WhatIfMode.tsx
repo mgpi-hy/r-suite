@@ -177,16 +177,3 @@ export function WhatIfToggle({
     </div>
   )
 }
-
-/**
- * Utility: given a node id, return the CSS classes for ghost rendering.
- * Use this in Outliner/FlowView/DependencyGraph to style removed nodes.
- */
-export function ghostClasses(
-  nodeId: string,
-  removedIds: Set<string>,
-  isWhatIfActive: boolean,
-): string {
-  if (!isWhatIfActive || !removedIds.has(nodeId)) return ''
-  return 'opacity-30 line-through pointer-events-auto'
-}

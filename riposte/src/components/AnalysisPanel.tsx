@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import type { HierarchicalNode, EngineResult } from '../engine/types'
-import { findNode, flattenTree } from '../engine/store'
+import { findNode, flattenTree, updateNodeInTree } from '../engine/store'
 import { generateGapAnalysis, type GapAnalysisResult } from '../engine/schemes'
+import { hasApiKey, suggestGaps, inferRelations } from '../engine/llm'
 
 interface AnalysisPanelProps {
   result: EngineResult | null
@@ -9,6 +10,7 @@ interface AnalysisPanelProps {
   selectedId: string | null
   onSelect: (id: string | null) => void
   onSimulate: (nodeId: string) => void
+  onUpdateNodes?: (nodes: HierarchicalNode[]) => void
 }
 
 function NodeLabel({ nodes, id, onSelect }: {
@@ -56,7 +58,7 @@ function CollapsibleSection({ title, count, children, defaultOpen }: {
   )
 }
 
-export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect, onSimulate }: AnalysisPanelProps) {
+export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect, onSimulate, onUpdateNodes }: AnalysisPanelProps) {
   // Gap analysis for all scheme-tagged nodes
   const gapResults = useMemo(() => {
     const allNodes = flattenTree(nodes)
@@ -277,7 +279,135 @@ export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect
             ))}
           </CollapsibleSection>
         )}
+
+        {/* LLM-Powered Analysis */}
+        {hasApiKey() && (
+          <LLMSection nodes={nodes} onSelect={onSelect} onUpdateNodes={onUpdateNodes} />
+        )}
       </div>
+    </div>
+  )
+}
+
+function LLMSection({ nodes, onSelect, onUpdateNodes }: {
+  nodes: HierarchicalNode[]
+  onSelect: (id: string | null) => void
+  onUpdateNodes?: (nodes: HierarchicalNode[]) => void
+}) {
+  const [gapResults, setGapResults] = useState<string[]>([])
+  const [attackSuggestions, setAttackSuggestions] = useState<{ sourceId: string; targetId: string; attackType: string }[]>([])
+  const [loading, setLoading] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSuggestGaps() {
+    setLoading('gaps')
+    setError(null)
+    try {
+      const gaps = await suggestGaps(nodes, '')
+      setGapResults(gaps)
+    } catch (e: any) {
+      setError(e.message)
+    }
+    setLoading(null)
+  }
+
+  async function handleSuggestAttacks() {
+    setLoading('attacks')
+    setError(null)
+    try {
+      const attacks = await inferRelations(nodes)
+      setAttackSuggestions(attacks)
+    } catch (e: any) {
+      setError(e.message)
+    }
+    setLoading(null)
+  }
+
+  function handleAcceptAttack(suggestion: { sourceId: string; targetId: string; attackType: string }) {
+    if (!onUpdateNodes) return
+    const updated = updateNodeInTree(nodes, suggestion.sourceId, {
+      metadata: {
+        ...findNode(nodes, suggestion.sourceId)?.metadata,
+        attacks: suggestion.targetId,
+        attack_type: suggestion.attackType,
+      },
+    })
+    onUpdateNodes(updated)
+    setAttackSuggestions(prev => prev.filter(s => s.sourceId !== suggestion.sourceId || s.targetId !== suggestion.targetId))
+  }
+
+  return (
+    <div className="border border-border p-2 space-y-2">
+      <div className="text-[10px] text-amber font-bold uppercase tracking-wider">
+        AI Analysis
+      </div>
+
+      {error && (
+        <div className="text-[10px] text-blood">{error}</div>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5"
+          onClick={handleSuggestGaps}
+          disabled={loading !== null}
+        >
+          {loading === 'gaps' ? 'analyzing...' : 'AI Gap Analysis'}
+        </button>
+        <button
+          className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5"
+          onClick={handleSuggestAttacks}
+          disabled={loading !== null}
+        >
+          {loading === 'attacks' ? 'analyzing...' : 'Suggest Attacks'}
+        </button>
+      </div>
+
+      {gapResults.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[9px] text-amber uppercase tracking-wider">AI Gaps</div>
+          {gapResults.map((gap, i) => (
+            <div key={i} className="text-[10px] text-fg pl-2 border-l border-rust">
+              {gap}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {attackSuggestions.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[9px] text-amber uppercase tracking-wider">Suggested Attacks</div>
+          {attackSuggestions.map((s, i) => {
+            const src = findNode(nodes, s.sourceId)
+            const tgt = findNode(nodes, s.targetId)
+            return (
+              <div key={i} className="text-[10px] text-fg pl-2 border-l border-border flex items-start gap-2">
+                <div className="flex-1">
+                  <span
+                    className="text-fg-dim hover:text-cyan cursor-pointer underline decoration-dotted"
+                    onClick={() => onSelect(s.sourceId)}
+                  >
+                    {src?.label || s.sourceId.slice(0, 8)}
+                  </span>
+                  <span className="text-blood mx-1">{s.attackType}</span>
+                  <span
+                    className="text-fg-dim hover:text-cyan cursor-pointer underline decoration-dotted"
+                    onClick={() => onSelect(s.targetId)}
+                  >
+                    {tgt?.label || s.targetId.slice(0, 8)}
+                  </span>
+                </div>
+                <button
+                  className="text-[9px] text-cyan hover:text-fg-bright border border-border px-1 flex-shrink-0"
+                  onClick={() => handleAcceptAttack(s)}
+                >
+                  accept
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
