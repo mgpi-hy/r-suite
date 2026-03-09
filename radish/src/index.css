@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  /* Radish: terminal aesthetic matching synestheizure */
+  --color-bg: #0a0a0a;
+  --color-bg-secondary: #0f1212;
+  --color-fg: #b8c4c4;
+  --color-fg-dim: #5a6868;
+  --color-fg-bright: #e8f0f0;
+  --color-border: #2a3535;
+  --color-selection: #b7410e;
+
+  /* Accent palette */
+  --color-pine: #5a9e9e;
+  --color-pine-dim: #3d7070;
+  --color-pine-bright: #7ecfcf;
+  --color-sage: #8fb89e;
+  --color-sage-bright: #b8e0c8;
+  --color-rust: #b88f7a;
+  --color-rust-bright: #d4ac96;
+  --color-sand: #c9b896;
+  --color-sand-bright: #e8dcc0;
+  --color-slate: #7a8fa0;
+  --color-slate-bright: #a0b8c8;
+  --color-amber: #ffb432;
+  --color-cyan: #00ffff;
+  --color-blood: #ff2a00;
+
+  /* Morpheme type colors (terminal palette) */
+  --color-prefix: #5a9e9e;
+  --color-prefix-light: rgba(90, 158, 158, 0.15);
+  --color-root: #c9b896;
+  --color-root-light: rgba(201, 184, 150, 0.15);
+  --color-suffix: #8fb89e;
+  --color-suffix-light: rgba(143, 184, 158, 0.15);
+  --color-infix: #7a8fa0;
+  --color-infix-light: rgba(122, 143, 160, 0.15);
+
+  /* Confidence */
+  --color-high: #8fb89e;
+  --color-medium: #c9b896;
+  --color-low: #b88f7a;
+
+  /* Legacy aliases for components that reference old names */
+  --color-parchment: #0a0a0a;
+  --color-parchment-dark: #0f1212;
+  --color-ink: #b8c4c4;
+  --color-ink-light: #5a6868;
+  --color-ink-faint: #2a3535;
+
+  /* Typography */
+  --font-sans: 'IBM Plex Mono', 'JetBrains Mono', 'Fira Code', monospace;
+  --font-serif: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+html {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+#root {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+body {
+  font-family: var(--font-mono);
+  color: var(--color-fg);
+  background-color: var(--color-bg);
+  line-height: 1.6;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-selection);
+  color: #e5e7eb;
+}
+
+/* Scrollbar styling matching terminal */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #004d40;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00ffff;
+}
