@@ -7,7 +7,10 @@ interface DependencyGraphProps {
   weakLinks: WeakLink[]
   deadNodes: string[]
   selectedId: string | null
+  isWhatIfActive: boolean
+  removedNodeIds: Set<string>
   onSelect: (id: string | null) => void
+  onRemoveNode: (id: string) => void
 }
 
 interface LayoutNode {
@@ -17,6 +20,7 @@ interface LayoutNode {
   y: number
   status: NodeStatus
   isDead: boolean
+  isRemoved: boolean
 }
 
 interface LayoutEdge {
@@ -39,18 +43,17 @@ function truncateLabel(text: string, max: number): string {
   return text.slice(0, max) + '...'
 }
 
-// Compute layout: each node gets (x, y) based on depth and sibling index
 function computeLayout(
   roots: HierarchicalNode[],
   labeling: Record<string, NodeStatus>,
   deadNodes: string[],
   weakLinks: WeakLink[],
+  removedNodeIds: Set<string>,
+  isWhatIfActive: boolean,
 ): { layoutNodes: LayoutNode[]; layoutEdges: LayoutEdge[] } {
   const layoutNodes: LayoutNode[] = []
   const layoutEdges: LayoutEdge[] = []
   const positions = new Map<string, { x: number; y: number }>()
-
-  // Count nodes at each depth for positioning
   const depthCounts = new Map<number, number>()
 
   function traverse(node: HierarchicalNode, depth: number, parentId: string | null) {
@@ -68,6 +71,7 @@ function computeLayout(
       y,
       status: labeling[node.id] ?? 'Undecided',
       isDead: deadNodes.includes(node.id),
+      isRemoved: isWhatIfActive && removedNodeIds.has(node.id),
     })
 
     if (parentId) {
@@ -92,7 +96,6 @@ function computeLayout(
     traverse(root, 0, null)
   }
 
-  // Add weak link edges
   for (const wl of weakLinks) {
     const srcPos = positions.get(wl.source_id)
     const tgtPos = positions.get(wl.target_id)
@@ -113,7 +116,9 @@ function computeLayout(
 }
 
 export function DependencyGraph({
-  nodes, labeling, weakLinks, deadNodes, selectedId, onSelect,
+  nodes, labeling, weakLinks, deadNodes, selectedId,
+  isWhatIfActive, removedNodeIds,
+  onSelect, onRemoveNode,
 }: DependencyGraphProps) {
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -121,11 +126,10 @@ export function DependencyGraph({
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
 
   const { layoutNodes, layoutEdges } = useMemo(
-    () => computeLayout(nodes, labeling, deadNodes, weakLinks),
-    [nodes, labeling, deadNodes, weakLinks],
+    () => computeLayout(nodes, labeling, deadNodes, weakLinks, removedNodeIds, isWhatIfActive),
+    [nodes, labeling, deadNodes, weakLinks, removedNodeIds, isWhatIfActive],
   )
 
-  // Compute SVG viewBox dimensions
   const maxX = layoutNodes.reduce((m, n) => Math.max(m, n.x + NODE_W / 2), 200)
   const maxY = layoutNodes.reduce((m, n) => Math.max(m, n.y + NODE_H / 2), 200)
   const svgWidth = maxX + 40
@@ -202,7 +206,6 @@ export function DependencyGraph({
               transformOrigin: '0 0',
             }}
           >
-            {/* Edges */}
             {layoutEdges.map((edge, i) => (
               <line
                 key={`edge-${i}`}
@@ -216,13 +219,12 @@ export function DependencyGraph({
               />
             ))}
 
-            {/* Nodes */}
             {layoutNodes.map(ln => {
               const isSelected = selectedId === ln.id
               return (
                 <g
                   key={ln.id}
-                  opacity={ln.isDead ? 0.4 : 1}
+                  opacity={ln.isDead ? 0.4 : ln.isRemoved ? 0.3 : 1}
                   cursor="pointer"
                   onClick={(e) => {
                     e.stopPropagation()
@@ -235,10 +237,10 @@ export function DependencyGraph({
                     width={NODE_W}
                     height={NODE_H}
                     fill="var(--color-bg)"
-                    stroke={isSelected ? 'var(--color-cyan)' : 'var(--color-border)'}
+                    stroke={isSelected ? 'var(--color-cyan)' : ln.isRemoved ? 'var(--color-rust)' : 'var(--color-border)'}
                     strokeWidth={isSelected ? 2 : 1}
+                    strokeDasharray={ln.isRemoved ? '4 2' : 'none'}
                   />
-                  {/* Status indicator bar */}
                   <rect
                     x={ln.x - NODE_W / 2}
                     y={ln.y - NODE_H / 2}
@@ -254,9 +256,42 @@ export function DependencyGraph({
                     fill="var(--color-fg)"
                     fontSize={10}
                     fontFamily="'JetBrains Mono', monospace"
+                    textDecoration={ln.isRemoved ? 'line-through' : 'none'}
                   >
                     {truncateLabel(ln.label, 20)}
                   </text>
+
+                  {/* What-If remove button */}
+                  {isWhatIfActive && !ln.isRemoved && isSelected && (
+                    <g
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onRemoveNode(ln.id)
+                      }}
+                      cursor="pointer"
+                    >
+                      <rect
+                        x={ln.x + NODE_W / 2 - 14}
+                        y={ln.y - NODE_H / 2 - 2}
+                        width={16}
+                        height={14}
+                        fill="var(--color-bg)"
+                        stroke="var(--color-blood)"
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={ln.x + NODE_W / 2 - 6}
+                        y={ln.y - NODE_H / 2 + 7}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fill="var(--color-blood)"
+                        fontSize={8}
+                        fontFamily="'JetBrains Mono', monospace"
+                      >
+                        x
+                      </text>
+                    </g>
+                  )}
                 </g>
               )
             })}

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import type { HierarchicalNode, EngineResult } from '../engine/types'
-import { findNode } from '../engine/store'
+import { findNode, flattenTree } from '../engine/store'
+import { generateGapAnalysis, type GapAnalysisResult } from '../engine/schemes'
 
 interface AnalysisPanelProps {
   result: EngineResult | null
@@ -26,12 +27,13 @@ function NodeLabel({ nodes, id, onSelect }: {
   )
 }
 
-function CollapsibleSection({ title, count, children }: {
+function CollapsibleSection({ title, count, children, defaultOpen }: {
   title: string
   count: number
   children: React.ReactNode
+  defaultOpen?: boolean
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen ?? false)
   return (
     <div className="border border-border">
       <button
@@ -55,6 +57,25 @@ function CollapsibleSection({ title, count, children }: {
 }
 
 export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect, onSimulate }: AnalysisPanelProps) {
+  // Gap analysis for all scheme-tagged nodes
+  const gapResults = useMemo(() => {
+    const allNodes = flattenTree(nodes)
+    const results: { node: HierarchicalNode; gaps: GapAnalysisResult[] }[] = []
+    for (const { node } of allNodes) {
+      if (node.metadata?.scheme) {
+        const gaps = generateGapAnalysis(nodes, node.metadata.scheme, node.id)
+        if (gaps.length > 0) {
+          results.push({ node, gaps })
+        }
+      }
+    }
+    return results
+  }, [nodes])
+
+  const totalGaps = gapResults.reduce(
+    (sum, r) => sum + r.gaps.filter(g => g.status === 'gap').length, 0
+  )
+
   if (!result) {
     return (
       <div className="flex flex-col h-full">
@@ -211,6 +232,47 @@ export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect
             {result.constraint_violations.map((cv, i) => (
               <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
                 <div className="text-blood text-[10px]">{cv.description}</div>
+              </div>
+            ))}
+          </CollapsibleSection>
+        )}
+
+        {/* Gap Analysis */}
+        {gapResults.length > 0 && (
+          <CollapsibleSection title="Scheme Gap Analysis" count={totalGaps} defaultOpen={totalGaps > 0}>
+            {gapResults.map(({ node, gaps }) => (
+              <div key={node.id} className="border-b border-border/50 pb-2 last:border-b-0 space-y-1">
+                <div className="text-xs">
+                  <NodeLabel nodes={nodes} id={node.id} onSelect={onSelect} />
+                  <span className="text-fg-dim ml-1 text-[10px]">({node.metadata?.scheme})</span>
+                </div>
+                {gaps.map(gap => (
+                  <div
+                    key={gap.questionId}
+                    className={`pl-2 border-l-2 text-[10px] ${
+                      gap.status === 'gap'
+                        ? 'border-l-rust text-fg'
+                        : 'border-l-cyan text-fg-dim'
+                    }`}
+                  >
+                    <div className="flex items-start gap-1">
+                      <span className={`font-bold flex-shrink-0 ${
+                        gap.status === 'gap' ? 'text-rust-bright' : 'text-cyan'
+                      }`}>
+                        {gap.status === 'gap' ? 'GAP' : 'OK'}
+                      </span>
+                      <span>{gap.question}</span>
+                    </div>
+                    {gap.status === 'addressed' && gap.addressedBy && (
+                      <div className="text-fg-dim ml-4">
+                        addressed by: <NodeLabel nodes={nodes} id={gap.addressedBy} onSelect={onSelect} />
+                      </div>
+                    )}
+                    <div className="text-fg-dim ml-4">
+                      attack type: {gap.attackType}
+                    </div>
+                  </div>
+                ))}
               </div>
             ))}
           </CollapsibleSection>

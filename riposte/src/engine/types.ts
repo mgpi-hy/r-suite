@@ -159,6 +159,7 @@ export interface CaseMetadata {
   title: string
   domain: string
   side: string
+  paradigm?: string
   createdAt: string
   updatedAt: string
 }

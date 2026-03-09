@@ -8,7 +8,10 @@ interface FlowViewProps {
   weakLinks: WeakLink[]
   deadNodes: string[]
   selectedId: string | null
+  isWhatIfActive: boolean
+  removedNodeIds: Set<string>
   onSelect: (id: string | null) => void
+  onRemoveNode: (id: string) => void
 }
 
 function truncate(text: string, max: number): string {
@@ -17,7 +20,9 @@ function truncate(text: string, max: number): string {
 }
 
 export function FlowView({
-  nodes, labeling, weakLinks, deadNodes, selectedId, onSelect,
+  nodes, labeling, weakLinks, deadNodes, selectedId,
+  isWhatIfActive, removedNodeIds,
+  onSelect, onRemoveNode,
 }: FlowViewProps) {
   const flat = flattenTree(nodes)
 
@@ -39,6 +44,7 @@ export function FlowView({
             const isWeak = weakLinks.some(
               w => w.source_id === node.id || w.target_id === node.id
             )
+            const isRemoved = isWhatIfActive && removedNodeIds.has(node.id)
 
             const statusColor = status === 'In'
               ? 'border-l-cyan'
@@ -56,9 +62,10 @@ export function FlowView({
               <div
                 key={node.id}
                 className={[
-                  'border border-border border-l-2 p-2 cursor-pointer',
+                  'border border-border border-l-2 p-2 cursor-pointer group',
                   statusColor,
                   isDead ? 'opacity-40' : '',
+                  isRemoved ? 'opacity-30 line-through' : '',
                   isSelected ? 'bg-bg-secondary' : 'hover:bg-bg-secondary/50',
                   isWeak ? 'border-dashed' : '',
                 ].filter(Boolean).join(' ')}
@@ -66,7 +73,6 @@ export function FlowView({
                 onClick={() => onSelect(node.id)}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  {/* Type badge */}
                   <span
                     className="text-[9px] font-bold uppercase tracking-wider px-1 border border-border"
                     style={{ color: getNodeTypeColor(node.node_type) }}
@@ -74,25 +80,32 @@ export function FlowView({
                     {getNodeTypeLabel(node.node_type)}
                   </span>
 
-                  {/* Status dot */}
                   <span className={['text-[9px] uppercase', statusTextColor].join(' ')}>
                     {status}
                   </span>
+
+                  <div className="flex-1" />
+
+                  {isWhatIfActive && !isRemoved && (
+                    <button
+                      className="text-[9px] text-fg-dim hover:text-blood opacity-0 group-hover:opacity-100"
+                      onClick={(e) => { e.stopPropagation(); onRemoveNode(node.id) }}
+                    >
+                      [x]
+                    </button>
+                  )}
                 </div>
 
-                {/* Label */}
                 <div className="text-xs text-fg">
                   {node.label || '(untitled)'}
                 </div>
 
-                {/* Body preview */}
                 {node.body && (
                   <div className="text-[10px] text-fg-dim mt-1">
                     {truncate(node.body, 120)}
                   </div>
                 )}
 
-                {/* Source */}
                 {node.source && (
                   <div className="text-[9px] text-fg-dim mt-1 italic">
                     src: {node.source}

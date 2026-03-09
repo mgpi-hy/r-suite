@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import type { HierarchicalNode, NodeStatus, WeakLink } from '../engine/types'
 import { getNodeTypeLabel, getNodeTypeColor } from '../engine/types'
 import { createEmptyNode } from '../engine/store'
+import { getSlashCommands, getDomain } from '../engine/domains'
+import type { DomainNodeType } from '../engine/domains'
 
 interface OutlinerProps {
   nodes: HierarchicalNode[]
@@ -9,8 +11,12 @@ interface OutlinerProps {
   deadNodes: string[]
   weakLinks: WeakLink[]
   selectedId: string | null
+  domain: string
+  isWhatIfActive: boolean
+  removedNodeIds: Set<string>
   onSelect: (id: string | null) => void
   onUpdateNodes: (nodes: HierarchicalNode[]) => void
+  onRemoveNode: (id: string) => void
 }
 
 function findParentAndIndex(
@@ -47,6 +53,50 @@ function replaceSiblings(
   return null
 }
 
+function getDepth(nodes: HierarchicalNode[], targetId: string, d: number = 0): number {
+  for (const n of nodes) {
+    if (n.id === targetId) return d
+    const found = getDepth(n.children, targetId, d + 1)
+    if (found >= 0) return found
+  }
+  return -1
+}
+
+// Slash command autocomplete dropdown
+function SlashMenu({ commands, filter, onSelect, onDismiss: _onDismiss }: {
+  commands: { command: string; nodeTypeId: string; label?: string; description?: string }[]
+  filter: string
+  onSelect: (cmd: { command: string; nodeTypeId: string }) => void
+  onDismiss: () => void
+}) {
+  const [selectedIdx, setSelectedIdx] = useState(0)
+  const filtered = commands.filter(c =>
+    c.command.startsWith(filter) || (c.label && c.label.toLowerCase().includes(filter.slice(1)))
+  )
+
+  useEffect(() => { setSelectedIdx(0) }, [filter])
+
+  if (filtered.length === 0) return null
+
+  return (
+    <div className="absolute left-8 top-full z-50 border border-border bg-bg shadow-lg max-h-48 overflow-y-auto w-64">
+      {filtered.map((cmd, i) => (
+        <div
+          key={cmd.command}
+          className={`px-2 py-1 text-xs font-mono cursor-pointer flex items-center gap-2 ${
+            i === selectedIdx ? 'bg-bg-secondary text-cyan' : 'text-fg-dim hover:bg-bg-secondary/50'
+          }`}
+          onMouseDown={(e) => { e.preventDefault(); onSelect(cmd) }}
+          onMouseEnter={() => setSelectedIdx(i)}
+        >
+          <span className="text-cyan">{cmd.command}</span>
+          <span className="text-fg">{cmd.label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 interface OutlinerRowProps {
   node: HierarchicalNode
   depth: number
@@ -55,16 +105,30 @@ interface OutlinerRowProps {
   weakLinks: WeakLink[]
   selectedId: string | null
   collapsed: Set<string>
+  isWhatIfActive: boolean
+  removedNodeIds: Set<string>
+  slashFilter: string | null
+  slashCommands: { command: string; nodeTypeId: string; label?: string }[]
   onSelect: (id: string | null) => void
   onToggleCollapse: (id: string) => void
   onLabelChange: (id: string, label: string) => void
   onKeyDown: (e: React.KeyboardEvent, id: string) => void
+  onPaste: (e: React.ClipboardEvent, id: string) => void
+  onBlur: (id: string) => void
+  onRemoveNode: (id: string) => void
+  onSlashSelect: (id: string, cmd: { command: string; nodeTypeId: string }) => void
+  onSlashDismiss: () => void
   inputRefs: React.MutableRefObject<Map<string, HTMLInputElement>>
+  activeSlashNodeId: string | null
 }
 
 function OutlinerRow({
   node, depth, labeling, deadNodes, weakLinks, selectedId,
-  collapsed, onSelect, onToggleCollapse, onLabelChange, onKeyDown, inputRefs,
+  collapsed, isWhatIfActive, removedNodeIds,
+  slashFilter, slashCommands,
+  onSelect, onToggleCollapse, onLabelChange, onKeyDown, onPaste, onBlur,
+  onRemoveNode, onSlashSelect, onSlashDismiss,
+  inputRefs, activeSlashNodeId,
 }: OutlinerRowProps) {
   const status = labeling[node.id] ?? 'Undecided'
   const isDead = deadNodes.includes(node.id)
@@ -72,6 +136,7 @@ function OutlinerRow({
   const isCollapsed = collapsed.has(node.id)
   const hasChildren = node.children.length > 0
   const isWeak = weakLinks.some(w => w.source_id === node.id || w.target_id === node.id)
+  const isRemoved = isWhatIfActive && removedNodeIds.has(node.id)
 
   const statusBorderColor = status === 'In'
     ? 'border-l-cyan'
@@ -83,9 +148,10 @@ function OutlinerRow({
     <>
       <div
         className={[
-          'flex items-center gap-2 py-0.5 border-l-2 cursor-pointer',
+          'flex items-center gap-2 py-0.5 border-l-2 cursor-pointer relative',
           statusBorderColor,
           isDead ? 'opacity-40' : '',
+          isRemoved ? 'opacity-30 line-through' : '',
           isSelected ? 'bg-bg-secondary' : 'hover:bg-bg-secondary/50',
           isWeak ? 'border-b border-b-rust/30 border-dashed' : '',
         ].filter(Boolean).join(' ')}
@@ -117,11 +183,34 @@ function OutlinerRow({
           value={node.label}
           onChange={(e) => onLabelChange(node.id, e.target.value)}
           onKeyDown={(e) => onKeyDown(e, node.id)}
+          onPaste={(e) => onPaste(e, node.id)}
+          onBlur={() => onBlur(node.id)}
           onFocus={() => onSelect(node.id)}
           className="flex-1 bg-transparent text-xs text-fg border-none outline-none font-mono min-w-0"
           placeholder="(untitled)"
           spellCheck={false}
         />
+
+        {isWhatIfActive && !isRemoved && (
+          <button
+            className="text-[9px] text-fg-dim hover:text-blood flex-shrink-0 opacity-0 group-hover:opacity-100"
+            onClick={(e) => { e.stopPropagation(); onRemoveNode(node.id) }}
+            title="Remove (What-If)"
+            style={{ opacity: isSelected ? 1 : undefined }}
+          >
+            [x]
+          </button>
+        )}
+
+        {/* Slash command autocomplete */}
+        {activeSlashNodeId === node.id && slashFilter && (
+          <SlashMenu
+            commands={slashCommands}
+            filter={slashFilter}
+            onSelect={(cmd) => onSlashSelect(node.id, cmd)}
+            onDismiss={onSlashDismiss}
+          />
+        )}
       </div>
 
       {!isCollapsed && node.children.map(child => (
@@ -134,23 +223,44 @@ function OutlinerRow({
           weakLinks={weakLinks}
           selectedId={selectedId}
           collapsed={collapsed}
+          isWhatIfActive={isWhatIfActive}
+          removedNodeIds={removedNodeIds}
+          slashFilter={slashFilter}
+          slashCommands={slashCommands}
           onSelect={onSelect}
           onToggleCollapse={onToggleCollapse}
           onLabelChange={onLabelChange}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          onBlur={onBlur}
+          onRemoveNode={onRemoveNode}
+          onSlashSelect={onSlashSelect}
+          onSlashDismiss={onSlashDismiss}
           inputRefs={inputRefs}
+          activeSlashNodeId={activeSlashNodeId}
         />
       ))}
     </>
   )
 }
 
+const MAX_DEPTH = 5 // 0-indexed, so 6 levels
+
 export function Outliner({
-  nodes, labeling, deadNodes, weakLinks, selectedId, onSelect, onUpdateNodes,
+  nodes, labeling, deadNodes, weakLinks, selectedId, domain,
+  isWhatIfActive, removedNodeIds,
+  onSelect, onUpdateNodes, onRemoveNode,
 }: OutlinerProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map())
   const [focusTarget, setFocusTarget] = useState<string | null>(null)
+  const [slashState, setSlashState] = useState<{ nodeId: string; filter: string } | null>(null)
+
+  const domainDef = getDomain(domain)
+  const slashCommands = getSlashCommands(domain).map(sc => {
+    const nt = domainDef?.nodeTypes?.find((t: DomainNodeType) => t.id === sc.nodeTypeId)
+    return { ...sc, label: nt?.label ?? sc.nodeTypeId }
+  })
 
   useEffect(() => {
     if (focusTarget) {
@@ -172,6 +282,13 @@ export function Outliner({
   }, [])
 
   const onLabelChange = useCallback((id: string, label: string) => {
+    // Track slash command state
+    if (label.startsWith('/') && label.length >= 1) {
+      setSlashState({ nodeId: id, filter: label })
+    } else {
+      setSlashState(null)
+    }
+
     const update = (ns: HierarchicalNode[]): HierarchicalNode[] =>
       ns.map(n => n.id === id
         ? { ...n, label }
@@ -180,11 +297,94 @@ export function Outliner({
     onUpdateNodes(update(nodes))
   }, [nodes, onUpdateNodes])
 
+  const handleSlashSelect = useCallback((nodeId: string, cmd: { command: string; nodeTypeId: string }) => {
+    setSlashState(null)
+    const update = (ns: HierarchicalNode[]): HierarchicalNode[] =>
+      ns.map(n => n.id === nodeId
+        ? { ...n, label: '', node_type: cmd.nodeTypeId as any }
+        : { ...n, children: update(n.children) }
+      )
+    onUpdateNodes(update(nodes))
+    setFocusTarget(nodeId)
+  }, [nodes, onUpdateNodes])
+
+  const handleSlashDismiss = useCallback(() => {
+    setSlashState(null)
+  }, [])
+
+  const handlePaste = useCallback((e: React.ClipboardEvent, id: string) => {
+    const text = e.clipboardData.getData('text/plain')
+    if (!text.includes('\n')) return // single line: let default handle it
+
+    e.preventDefault()
+    const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0)
+    if (lines.length === 0) return
+
+    const info = findParentAndIndex(nodes, id)
+    if (!info) return
+
+    // First line goes to current node label
+    const firstLine = lines[0]
+    const newNodes = lines.slice(1).map(line => {
+      const n = createEmptyNode(null)
+      return { ...n, label: line }
+    })
+
+    const newSiblings = [...info.siblings]
+    // Update current node's label
+    newSiblings[info.index] = { ...newSiblings[info.index], label: firstLine }
+    // Insert new nodes after current
+    newSiblings.splice(info.index + 1, 0, ...newNodes)
+
+    const result = replaceSiblings(nodes, id, () => newSiblings)
+    if (result) {
+      onUpdateNodes(result)
+      if (newNodes.length > 0) {
+        const lastId = newNodes[newNodes.length - 1].id
+        onSelect(lastId)
+        setFocusTarget(lastId)
+      }
+    }
+  }, [nodes, onUpdateNodes, onSelect])
+
+  const handleBlur = useCallback((id: string) => {
+    // Auto-delete empty nodes on blur (slight delay to avoid race with click)
+    setTimeout(() => {
+      const info = findParentAndIndex(nodes, id)
+      if (!info) return
+      const node = info.siblings[info.index]
+      if (node.label === '' && node.children.length === 0 && !node.body && !node.source) {
+        const newSiblings = info.siblings.filter((_, i) => i !== info.index)
+        const result = replaceSiblings(nodes, id, () => newSiblings)
+        if (result) onUpdateNodes(result)
+      }
+    }, 150)
+  }, [nodes, onUpdateNodes])
+
   const onKeyDown = useCallback((e: React.KeyboardEvent, id: string) => {
+    // Handle slash command selection via Enter/Tab when menu is open
+    if (slashState && slashState.nodeId === id) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setSlashState(null)
+        return
+      }
+    }
+
     const info = findParentAndIndex(nodes, id)
     if (!info) return
 
     if (e.key === 'Enter' && !e.shiftKey) {
+      // If slash menu is open and there's a match, select it
+      if (slashState && slashState.nodeId === id) {
+        const match = slashCommands.find(c => c.command.startsWith(slashState.filter))
+        if (match) {
+          e.preventDefault()
+          handleSlashSelect(id, match)
+          return
+        }
+      }
+
       e.preventDefault()
       const newNode = createEmptyNode(null)
       const newSiblings = [...info.siblings]
@@ -199,6 +399,10 @@ export function Outliner({
 
     if (e.key === 'Tab' && !e.shiftKey) {
       e.preventDefault()
+      // Max nesting enforcement
+      const currentDepth = getDepth(nodes, id)
+      if (currentDepth >= MAX_DEPTH) return
+
       if (info.index > 0) {
         const prevSibling = info.siblings[info.index - 1]
         const currentNode = info.siblings[info.index]
@@ -242,6 +446,25 @@ export function Outliner({
       }
     }
 
+    // Node move: Ctrl+Shift+Up/Down
+    if (e.ctrlKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      const dir = e.key === 'ArrowUp' ? -1 : 1
+      const targetIdx = info.index + dir
+      if (targetIdx >= 0 && targetIdx < info.siblings.length) {
+        const newSiblings = [...info.siblings]
+        const temp = newSiblings[info.index]
+        newSiblings[info.index] = newSiblings[targetIdx]
+        newSiblings[targetIdx] = temp
+        const result = replaceSiblings(nodes, id, () => newSiblings)
+        if (result) {
+          onUpdateNodes(result)
+          setFocusTarget(id)
+        }
+      }
+      return
+    }
+
     if (e.key === 'Backspace') {
       const input = e.target as HTMLInputElement
       if (input.value === '') {
@@ -264,7 +487,7 @@ export function Outliner({
         }
       }
     }
-  }, [nodes, onUpdateNodes, onSelect])
+  }, [nodes, onUpdateNodes, onSelect, slashState, slashCommands, handleSlashSelect])
 
   return (
     <div className="flex flex-col h-full">
@@ -287,11 +510,21 @@ export function Outliner({
               weakLinks={weakLinks}
               selectedId={selectedId}
               collapsed={collapsed}
+              isWhatIfActive={isWhatIfActive}
+              removedNodeIds={removedNodeIds}
+              slashFilter={slashState?.filter ?? null}
+              slashCommands={slashCommands}
               onSelect={onSelect}
               onToggleCollapse={onToggleCollapse}
               onLabelChange={onLabelChange}
               onKeyDown={onKeyDown}
+              onPaste={handlePaste}
+              onBlur={handleBlur}
+              onRemoveNode={onRemoveNode}
+              onSlashSelect={handleSlashSelect}
+              onSlashDismiss={handleSlashDismiss}
               inputRefs={inputRefs}
+              activeSlashNodeId={slashState?.nodeId ?? null}
             />
           ))
         )}

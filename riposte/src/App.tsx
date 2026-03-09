@@ -9,12 +9,12 @@ import { Sidebar } from './components/Sidebar'
 import { useWhatIf, WhatIfToggle } from './components/WhatIfMode'
 import { ExportImport } from './components/ExportImport'
 import { getDomain } from './engine/domains'
+import { useHistory } from './hooks/useHistory'
 import {
   initEngine,
   isEngineReady,
   loadTree,
   evaluate,
-  simulateRemoval,
   listCases,
   loadCase,
   saveCase,
@@ -82,6 +82,9 @@ function App() {
     }
   )
 
+  // Undo/redo history
+  const history = useHistory(currentCase?.nodes ?? [])
+
   // Refs
   const outlineRef = useRef<HTMLDivElement>(null)
   const detailRef = useRef<HTMLDivElement>(null)
@@ -120,7 +123,7 @@ function App() {
         const first = await loadCase(cases[0].id)
         if (first) {
           setCurrentCase(first)
-          initParadigms(first.meta.domain)
+          initParadigms(first.meta.domain, first.meta.paradigm)
           return
         }
       }
@@ -145,13 +148,14 @@ function App() {
     boot()
   }, [engineLoading, engineError])
 
-  function initParadigms(domain: string) {
+  function initParadigms(domain: string, savedParadigm?: string) {
     const paradigms = getParadigmsForDomain(domain)
     setAvailableParadigms(paradigms)
-    if (paradigms.length > 0) {
-      setParadigm(paradigms[0].id)
-      setParadigmById(paradigms[0].id)
-    }
+    const target = savedParadigm && paradigms.some(p => p.id === savedParadigm)
+      ? savedParadigm
+      : paradigms[0]?.id ?? 'tabula_rasa'
+    setParadigm(target)
+    setParadigmById(target)
   }
 
   // ---- Sync engine on node changes ----
@@ -187,6 +191,22 @@ function App() {
       if (e.ctrlKey && e.key === '2') { e.preventDefault(); setActiveView('flow') }
       if (e.ctrlKey && e.key === '3') { e.preventDefault(); setActiveView('graph') }
       if (e.ctrlKey && e.key === 's') { e.preventDefault(); if (currentCase) saveCase(currentCase) }
+      if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        const prev = history.undo()
+        if (prev) {
+          history.prepareUndo(currentCase?.nodes ?? [])
+          setCurrentCase(c => c ? { ...c, nodes: prev } : c)
+        }
+      }
+      if (e.ctrlKey && e.shiftKey && e.key === 'Z') {
+        e.preventDefault()
+        const next = history.redo()
+        if (next) {
+          history.pushState(currentCase?.nodes ?? [])
+          setCurrentCase(c => c ? { ...c, nodes: next } : c)
+        }
+      }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
@@ -194,8 +214,11 @@ function App() {
 
   // ---- Handlers ----
   const handleUpdateNodes = useCallback((nodes: HierarchicalNode[]) => {
-    setCurrentCase(prev => prev ? { ...prev, nodes } : prev)
-  }, [])
+    setCurrentCase(prev => {
+      if (prev) history.pushState(prev.nodes)
+      return prev ? { ...prev, nodes } : prev
+    })
+  }, [history])
 
   const handleNodeDetailUpdate = useCallback((update: Partial<HierarchicalNode>) => {
     if (!selectedNodeId) return
@@ -206,22 +229,17 @@ function App() {
   }, [selectedNodeId])
 
   const handleSimulate = useCallback((nodeId: string) => {
-    if (!isEngineReady() || !currentCase) return
-    try {
-      loadTree(currentCase.nodes)
-      const simResult = simulateRemoval(nodeId)
-      setEngineResult(simResult)
-    } catch (err) {
-      console.error('Simulation failed:', err)
-    }
-  }, [currentCase])
+    // Activate What-If mode and remove the node
+    if (!whatIf.isWhatIfActive) whatIf.toggleWhatIf()
+    whatIf.removeNode(nodeId)
+  }, [whatIf])
 
   const handleSelectCase = useCallback(async (id: string) => {
     const loaded = await loadCase(id)
     if (loaded) {
       setCurrentCase(loaded)
       setSelectedNodeId(null)
-      initParadigms(loaded.meta.domain)
+      initParadigms(loaded.meta.domain, loaded.meta.paradigm)
     }
   }, [])
 
@@ -267,6 +285,11 @@ function App() {
   const handleSetParadigm = useCallback((id: string) => {
     setParadigm(id)
     setParadigmById(id)
+    // Persist paradigm to case metadata
+    setCurrentCase(prev => {
+      if (!prev) return prev
+      return { ...prev, meta: { ...prev.meta, paradigm: id } }
+    })
     if (currentCase) {
       try {
         loadTree(currentCase.nodes)
@@ -389,8 +412,12 @@ function App() {
                   deadNodes={deadNodes}
                   weakLinks={weakLinks}
                   selectedId={selectedNodeId}
+                  domain={currentCase.meta.domain}
+                  isWhatIfActive={whatIf.isWhatIfActive}
+                  removedNodeIds={whatIf.removedNodeIds}
                   onSelect={setSelectedNodeId}
                   onUpdateNodes={handleUpdateNodes}
+                  onRemoveNode={whatIf.removeNode}
                 />
               )}
               {activeView === 'flow' && (
@@ -400,7 +427,10 @@ function App() {
                   weakLinks={weakLinks}
                   deadNodes={deadNodes}
                   selectedId={selectedNodeId}
+                  isWhatIfActive={whatIf.isWhatIfActive}
+                  removedNodeIds={whatIf.removedNodeIds}
                   onSelect={setSelectedNodeId}
+                  onRemoveNode={whatIf.removeNode}
                 />
               )}
               {activeView === 'graph' && (
@@ -410,7 +440,10 @@ function App() {
                   weakLinks={weakLinks}
                   deadNodes={deadNodes}
                   selectedId={selectedNodeId}
+                  isWhatIfActive={whatIf.isWhatIfActive}
+                  removedNodeIds={whatIf.removedNodeIds}
                   onSelect={setSelectedNodeId}
+                  onRemoveNode={whatIf.removeNode}
                 />
               )}
             </>
@@ -480,6 +513,9 @@ function App() {
             { keys: ['Ctrl+2'], description: 'Flow view' },
             { keys: ['Ctrl+3'], description: 'Graph view' },
             { keys: ['Ctrl+s'], description: 'Save case' },
+            { keys: ['Ctrl+z'], description: 'Undo' },
+            { keys: ['Ctrl+Shift+z'], description: 'Redo' },
+            { keys: ['Ctrl+Shift+Up/Down'], description: 'Move node' },
           ],
         }]}
       />

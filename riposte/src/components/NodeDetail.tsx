@@ -174,6 +174,65 @@ export function NodeDetail({ node, domain = 'ld', onUpdate }: NodeDetailProps) {
           />
         </div>
 
+        {/* Impact Weights */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Impact Weights
+          </label>
+          <div className="space-y-2">
+            {(['magnitude', 'probability', 'timeframe', 'reversibility'] as const).map(dim => {
+              const val = node.impact_weights?.[dim] ?? null
+              return (
+                <div key={dim}>
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="text-fg-dim uppercase tracking-wider">{dim}</span>
+                    <span className="text-fg font-mono">{val !== null ? val : '--'}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={val ?? 3}
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value)
+                        onUpdate({
+                          impact_weights: {
+                            magnitude: node.impact_weights?.magnitude ?? null,
+                            probability: node.impact_weights?.probability ?? null,
+                            timeframe: node.impact_weights?.timeframe ?? null,
+                            reversibility: node.impact_weights?.reversibility ?? null,
+                            [dim]: v,
+                          },
+                        })
+                      }}
+                      className="flex-1 accent-cyan"
+                    />
+                    <button
+                      className="text-[9px] text-fg-dim hover:text-blood px-1"
+                      onClick={() => {
+                        onUpdate({
+                          impact_weights: {
+                            magnitude: node.impact_weights?.magnitude ?? null,
+                            probability: node.impact_weights?.probability ?? null,
+                            timeframe: node.impact_weights?.timeframe ?? null,
+                            reversibility: node.impact_weights?.reversibility ?? null,
+                            [dim]: null,
+                          },
+                        })
+                      }}
+                      title="Clear"
+                    >
+                      x
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
         {/* Effective Strength */}
         <div className="border border-border p-2">
           <span className="text-[10px] text-amber font-bold uppercase tracking-wider">
