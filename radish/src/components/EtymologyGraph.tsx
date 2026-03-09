@@ -44,7 +44,7 @@ function TreeNode({
       onClick={onClick}
       onMouseEnter={(e) => onMouseEnter(e, node)}
       onMouseLeave={onMouseLeave}
-      className="relative flex flex-col items-start rounded border cursor-pointer
+      className="relative flex flex-col items-start border cursor-pointer
         hover:shadow-md hover:scale-[1.04] active:scale-[0.97] transition-all shrink-0"
       style={{
         borderColor: isCenter ? accent : "#2a3535",
@@ -290,7 +290,7 @@ export function EtymologyGraph({
           {families.map((f) => (
             <div key={f} className="flex items-center gap-1.5">
               <span
-                className="inline-block w-2.5 h-2.5 rounded-sm"
+                className="inline-block w-2.5 h-2.5"
                 style={{ background: FAMILY_COLORS[f] }}
               />
               {f}
@@ -312,7 +312,7 @@ export function EtymologyGraph({
             border: "1px solid #2a3535",
             fontSize: 12,
             padding: "6px 10px",
-            borderRadius: 6,
+            borderRadius: 0,
             maxWidth: 260,
             lineHeight: 1.4,
             boxShadow: "0 2px 8px rgba(0,0,0,0.2)",

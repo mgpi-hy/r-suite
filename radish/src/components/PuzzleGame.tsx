@@ -66,7 +66,7 @@ function TileComponent({
     <button
       onClick={onClick}
       className={`
-        relative rounded border-2 cursor-pointer
+        relative border-2 cursor-pointer
         transition-all hover:shadow-md active:translate-y-px
         bg-[var(--color-bg-secondary)] hover:bg-[rgba(90,158,158,0.1)]
         ${borderClass}
@@ -77,7 +77,7 @@ function TileComponent({
       `}
     >
       {tile.rarity !== 'common' && (
-        <div className="absolute -top-1 -right-1 w-2 h-2 rounded-full" style={{
+        <div className="absolute -top-1 -right-1 w-2 h-2" style={{
           backgroundColor: tile.rarity === 'rare' ? '#c9b896' : '#5a6868',
         }} />
       )}
@@ -91,7 +91,7 @@ function TileComponent({
           {m.type}
         </span>
         <span
-          className="w-2 h-2 rounded-sm"
+          className="w-2 h-2"
           style={{ backgroundColor: familyColor }}
           title={m.origin_language.name}
         />
@@ -163,7 +163,7 @@ function StartScreen({ onBegin }: { onBegin: () => void }) {
       </div>
       <button
         onClick={onBegin}
-        className="px-8 py-3 rounded bg-[var(--color-pine)] text-[var(--color-bg)]
+        className="px-8 py-3 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
           font-mono text-base font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
       >
         Begin
@@ -193,7 +193,7 @@ function FinalScreen({
   return (
     <div className="max-w-md mx-auto text-center py-8">
       {/* Screenshot-friendly card */}
-      <div className="border-2 border-[var(--color-border)] rounded bg-[var(--color-bg-secondary)] p-6 mb-6">
+      <div className="border-2 border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-6 mb-6">
         <h2 className="font-mono text-sm uppercase tracking-wider text-[var(--color-fg-dim)] mb-2">
           Root Forge
         </h2>
@@ -231,7 +231,7 @@ function FinalScreen({
 
       <button
         onClick={onPlayAgain}
-        className="px-8 py-3 rounded bg-[var(--color-pine)] text-[var(--color-bg)]
+        className="px-8 py-3 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
           font-mono text-base font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
       >
         Play Again
@@ -342,7 +342,7 @@ export function PuzzleGame() {
       <ScoreBar score={score} puzzleNumber={puzzleNumber} />
 
       {challenge.targetMeaning && (
-        <div className="mb-4 p-3 rounded bg-[var(--color-bg-secondary)] border-l-2 border-[var(--color-pine)]">
+        <div className="mb-4 p-3 bg-[var(--color-bg-secondary)] border-l-2 border-[var(--color-pine)]">
           <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-0.5">
             Target meaning
           </p>
@@ -373,7 +373,7 @@ export function PuzzleGame() {
       <p className="text-xs uppercase tracking-wider text-[var(--color-fg-dim)] mb-1.5 font-mono">
         Your word {placed.length > 0 && <span className="normal-case italic">(click to remove)</span>}
       </p>
-      <div className="min-h-[60px] p-2.5 rounded border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
+      <div className="min-h-[60px] p-2.5 border-2 border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
         {placed.length === 0 ? (
           <span className="text-sm text-[var(--color-fg-dim)] italic font-mono">
             Click tiles above to start building
@@ -399,7 +399,7 @@ export function PuzzleGame() {
           <button
             onClick={handleSubmit}
             disabled={placed.length === 0 || !!result}
-            className="px-6 py-2 rounded bg-[var(--color-pine)] text-[var(--color-bg)]
+            className="px-6 py-2 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
               font-mono text-sm font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer
               disabled:opacity-40 disabled:cursor-not-allowed"
           >
@@ -419,7 +419,7 @@ export function PuzzleGame() {
           {result && (
             <button
               onClick={advancePuzzle}
-              className="px-5 py-2 rounded bg-[var(--color-pine)] text-[var(--color-bg)]
+              className="px-5 py-2 border border-[var(--color-pine)] text-[var(--color-pine)] bg-transparent
                 font-mono text-sm font-medium hover:bg-[var(--color-pine-bright)] transition-colors cursor-pointer"
             >
               {puzzleNumber >= TOTAL_PUZZLES ? 'See Results' : 'Next'}
@@ -428,7 +428,7 @@ export function PuzzleGame() {
         </div>
 
         {result && (
-          <div className={`flex-1 p-3 rounded border font-mono ${
+          <div className={`flex-1 p-3 border font-mono ${
             result.correct
               ? 'bg-[rgba(143,184,158,0.1)] border-[var(--color-sage)]'
               : 'bg-[var(--color-bg-secondary)] border-[var(--color-border)]'

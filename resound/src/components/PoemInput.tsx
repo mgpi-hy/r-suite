@@ -46,9 +46,28 @@ He'd eat it all day
 In every which way
 Till crumbs were the thing he feared most`
 
+const BURNING = `Seven days, as many nights, and spare cash,
+All shake and clink around holes in my head;
+I pull a week from the change, buy some hash,
+Then vanish into smoke and go to bed.
+
+I search my head inside and out for time,
+Fishing spare hours from behind the couch,
+And if I catch enough, I'll get a dime
+To melt my stiffened shoulders to a slouch.
+
+As a gentle fire burns outside my lips
+(Long after red clay eyes gave way to sleep),
+A quiet ember falls down past my hips,
+Burning another hole not quite as deep.
+
+So as my bed ignites, I jerk awake,
+But with no time to move, I simply bake.`
+
 const EXAMPLES: { label: string; title: string; text: string }[] = [
   { label: 'Sonnet 18', title: 'Sonnet 18', text: SONNET_18 },
   { label: 'The Raven (excerpt)', title: 'The Raven', text: THE_RAVEN },
+  { label: 'Burning a Hole', title: 'Burning a Hole in My Pocket', text: BURNING },
   { label: 'Haiku', title: 'Haiku', text: HAIKU },
   { label: 'Limerick', title: 'Limerick', text: LIMERICK },
 ]
@@ -99,13 +118,13 @@ export function PoemInput({
         onBlur={() => setFocused(null)}
         placeholder="Untitled"
         style={{
-          background: '#0f1212',
-          border: `1px solid ${focused === 'title' ? '#7accc8' : '#2a3535'}`,
-          color: '#e8f0f0',
+          background: 'var(--color-bg-secondary)',
+          border: `1px solid ${focused === 'title' ? 'var(--color-cyan)' : 'var(--color-border)'}`,
+          color: 'var(--color-fg-bright)',
           fontFamily: 'var(--font-mono)',
           fontSize: '13px',
           padding: '6px 10px',
-          borderRadius: '2px',
+
           outline: 'none',
           transition: 'border-color 0.15s',
           flexShrink: 0,
@@ -120,14 +139,14 @@ export function PoemInput({
         onBlur={() => setFocused(null)}
         placeholder="Paste or type a poem..."
         style={{
-          background: '#0f1212',
-          border: `1px solid ${focused === 'text' ? '#7accc8' : '#2a3535'}`,
-          color: '#e8f0f0',
+          background: 'var(--color-bg-secondary)',
+          border: `1px solid ${focused === 'text' ? 'var(--color-cyan)' : 'var(--color-border)'}`,
+          color: 'var(--color-fg-bright)',
           fontFamily: 'var(--font-mono)',
           fontSize: '13px',
           lineHeight: '1.6',
           padding: '10px',
-          borderRadius: '2px',
+
           outline: 'none',
           resize: 'none',
           flex: 1,
@@ -144,22 +163,22 @@ export function PoemInput({
             onClick={() => handleExample(ex)}
             style={{
               background: 'transparent',
-              border: '1px solid #2a3535',
-              color: '#b8c4c4',
+              border: '1px solid var(--color-border)',
+              color: 'var(--color-fg)',
               fontFamily: 'var(--font-mono)',
               fontSize: '11px',
               padding: '4px 10px',
-              borderRadius: '2px',
+    
               cursor: 'pointer',
               transition: 'border-color 0.15s, color 0.15s',
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.borderColor = '#7accc8'
-              e.currentTarget.style.color = '#7accc8'
+              e.currentTarget.style.borderColor = 'var(--color-cyan)'
+              e.currentTarget.style.color = 'var(--color-cyan)'
             }}
             onMouseLeave={e => {
-              e.currentTarget.style.borderColor = '#2a3535'
-              e.currentTarget.style.color = '#b8c4c4'
+              e.currentTarget.style.borderColor = 'var(--color-border)'
+              e.currentTarget.style.color = 'var(--color-fg)'
             }}
           >
             {ex.label}
@@ -172,24 +191,24 @@ export function PoemInput({
         onClick={onAnalyze}
         disabled={!canAnalyze}
         style={{
-          background: canAnalyze ? '#2a4d4d' : '#1a2525',
+          background: canAnalyze ? 'var(--color-border)' : 'var(--color-bg-secondary)',
           border: 'none',
-          color: canAnalyze ? '#e8f0f0' : '#5a6868',
+          color: canAnalyze ? 'var(--color-fg-bright)' : 'var(--color-fg-dim)',
           fontFamily: 'var(--font-mono)',
           fontSize: '13px',
           fontWeight: 600,
           letterSpacing: '0.08em',
           padding: '10px',
-          borderRadius: '2px',
+
           cursor: canAnalyze ? 'pointer' : 'not-allowed',
           transition: 'background 0.15s',
           flexShrink: 0,
         }}
         onMouseEnter={e => {
-          if (canAnalyze) e.currentTarget.style.background = '#3d7070'
+          if (canAnalyze) e.currentTarget.style.background = '#006654'
         }}
         onMouseLeave={e => {
-          if (canAnalyze) e.currentTarget.style.background = '#2a4d4d'
+          if (canAnalyze) e.currentTarget.style.background = 'var(--color-border)'
         }}
       >
         {loading ? 'ANALYZING...' : 'ANALYZE'}

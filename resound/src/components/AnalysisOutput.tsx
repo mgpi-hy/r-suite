@@ -10,7 +10,7 @@ interface AnalysisOutputProps {
 function StatCard({ label, value, accent }: { label: string; value: string; accent: string }) {
   return (
     <div style={{
-      background: '#0f1212',
+      background: 'var(--color-bg-secondary)',
       borderLeft: `3px solid ${accent}`,
       padding: '8px 12px',
       flex: '1 1 0',
@@ -21,7 +21,7 @@ function StatCard({ label, value, accent }: { label: string; value: string; acce
         fontWeight: 600,
         letterSpacing: '0.1em',
         textTransform: 'uppercase' as const,
-        color: '#5a6868',
+        color: 'var(--color-fg-dim)',
         marginBottom: '2px',
         fontFamily: 'var(--font-mono)',
       }}>
@@ -29,7 +29,7 @@ function StatCard({ label, value, accent }: { label: string; value: string; acce
       </div>
       <div style={{
         fontSize: '13px',
-        color: '#e8f0f0',
+        color: 'var(--color-fg-bright)',
         fontFamily: 'var(--font-mono)',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
@@ -50,7 +50,7 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         alignItems: 'center',
         justifyContent: 'center',
         height: '100%',
-        color: '#5a6868',
+        color: 'var(--color-fg-dim)',
         fontFamily: 'var(--font-mono)',
         fontSize: '13px',
       }}>
@@ -70,7 +70,7 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         fontFamily: 'var(--font-mono)',
         fontSize: '13px',
       }}>
-        <span className="animate-pulse" style={{ color: '#7accc8' }}>Analyzing...</span>
+        <span className="animate-pulse" style={{ color: 'var(--color-cyan)' }}>Analyzing...</span>
       </div>
     )
   }
@@ -99,10 +99,10 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         gap: '8px',
         flexShrink: 0,
       }}>
-        <StatCard label="Form" value={formValue} accent="#7accc8" />
-        <StatCard label="Meter" value={meterValue} accent="#4a6a5a" />
-        <StatCard label="Rhyme" value={rhymeValue} accent="#b7410e" />
-        <StatCard label="Lines" value={linesValue} accent="#c4a882" />
+        <StatCard label="Form" value={formValue} accent="var(--color-cyan)" />
+        <StatCard label="Meter" value={meterValue} accent="var(--color-pine-bright)" />
+        <StatCard label="Rhyme" value={rhymeValue} accent="var(--color-rust)" />
+        <StatCard label="Lines" value={linesValue} accent="var(--color-amber)" />
       </div>
 
       {/* Sound devices summary */}
@@ -110,21 +110,21 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         <div style={{
           flexShrink: 0,
           padding: '6px 10px',
-          background: '#0f1212',
-          border: '1px solid #1a2525',
-          borderRadius: '2px',
+          background: 'var(--color-bg-secondary)',
+          border: '1px solid var(--color-border)',
+
           fontSize: '11px',
-          color: '#b8c4c4',
+          color: 'var(--color-fg)',
           fontFamily: 'var(--font-mono)',
         }}>
-          <span style={{ color: '#5a6868', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, fontSize: '10px' }}>
+          <span style={{ color: 'var(--color-fg-dim)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, fontSize: '10px' }}>
             Sound Devices:{' '}
           </span>
           {analysis.soundDevices.map((sd, i) => (
             <span key={i}>
-              {i > 0 && <span style={{ color: '#2a3535' }}> | </span>}
-              <span style={{ color: '#c4a882' }}>{sd.type}</span>
-              <span style={{ color: '#5a6868' }}> L{sd.lineNumbers.join(',')}</span>
+              {i > 0 && <span style={{ color: 'var(--color-border)' }}> | </span>}
+              <span style={{ color: 'var(--color-amber)' }}>{sd.type}</span>
+              <span style={{ color: 'var(--color-fg-dim)' }}> L{sd.lineNumbers.join(',')}</span>
             </span>
           ))}
         </div>
@@ -136,7 +136,7 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         minHeight: 0,
         overflowY: 'auto',
         overflowX: 'hidden',
-        borderTop: '1px solid #1a2525',
+        borderTop: '1px solid var(--color-border)',
         paddingTop: '8px',
       }}>
         {analysis.lines.map((line, i) => {
@@ -147,7 +147,7 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
           return (
             <div key={line.lineNumber}>
               {hasStanzaBreak && (
-                <div style={{ height: '16px', borderBottom: '1px solid #1a2525', marginBottom: '8px' }} />
+                <div style={{ height: '16px', borderBottom: '1px solid var(--color-border)', marginBottom: '8px' }} />
               )}
               <ScansionView line={line} options={options} />
             </div>
@@ -158,24 +158,24 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
         <div style={{
           marginTop: '16px',
           paddingTop: '8px',
-          borderTop: '1px solid #1a2525',
+          borderTop: '1px solid var(--color-border)',
           display: 'flex',
           gap: '16px',
           fontSize: '11px',
           fontFamily: 'var(--font-mono)',
-          color: '#5a6868',
+          color: 'var(--color-fg-dim)',
         }}>
           <span>
             Meter consistency:{' '}
-            <span style={{ color: analysis.meterConsistency > 70 ? '#7accc8' : '#c4a882' }}>
+            <span style={{ color: analysis.meterConsistency > 70 ? 'var(--color-cyan)' : 'var(--color-amber)' }}>
               {Math.round(analysis.meterConsistency)}%
             </span>
           </span>
           <span>
-            Words: <span style={{ color: '#b8c4c4' }}>{analysis.wordCount}</span>
+            Words: <span style={{ color: 'var(--color-fg)' }}>{analysis.wordCount}</span>
           </span>
           <span>
-            Stanzas: <span style={{ color: '#b8c4c4' }}>{analysis.stanzaCount}</span>
+            Stanzas: <span style={{ color: 'var(--color-fg)' }}>{analysis.stanzaCount}</span>
           </span>
         </div>
       </div>

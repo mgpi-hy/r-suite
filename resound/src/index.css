@@ -1,76 +1,116 @@
 @import "tailwindcss";
 
 /* ============================================================
-   Resound — Terminal theme (matches Radish / synestheizure)
+   Resound — Terminal theme (matches synestheizure website)
    ============================================================ */
 
-:root {
-  /* Core palette */
-  --color-bg: #0a0a0a;
-  --color-bg-secondary: #0f1212;
-  --color-border: #1a2525;
-  --color-border-bright: #2a3535;
+@theme {
+  /* Core palette (website canonical) */
+  --color-bg: #0d0d0d;
+  --color-bg-secondary: #111414;
+  --color-fg: #e5e7eb;
+  --color-fg-dim: #6b7280;
+  --color-fg-bright: #f3f4f6;
+  --color-border: #004d40;
+  --color-selection: #b7410e;
 
-  /* Text */
-  --color-fg: #b8c4c4;
-  --color-fg-dim: #5a6868;
-  --color-fg-bright: #e8f0f0;
-
-  /* Accents */
-  --color-pine: #3d7070;
-  --color-pine-bright: #7accc8;
-  --color-pine-dim: #2a4d4d;
-  --color-sage: #4a6a5a;
+  /* Accent palette (website canonical) */
+  --color-pine: #00ffff;
+  --color-pine-dim: #004d40;
+  --color-pine-bright: #a5f3fc;
   --color-rust: #b7410e;
-  --color-rust-dim: #7a2d0a;
-  --color-sand: #c4a882;
-  --color-sand-dim: #8a7a62;
-  --color-slate: #6a7a8a;
+  --color-rust-bright: #ff2a00;
+  --color-amber: #ffb432;
+  --color-sand: #ffb432;
+  --color-sand-bright: #ffd580;
+  --color-sage: #a5f3fc;
+  --color-sage-bright: #cffafe;
+  --color-slate: #6b7280;
+  --color-slate-bright: #9ca3af;
+  --color-cyan: #00ffff;
+  --color-blood: #ff2a00;
 
-  /* Stress mark colors */
-  --color-stressed: #7accc8;
-  --color-unstressed: #5a6868;
-  --color-secondary-stress: #c4a882;
+  /* Stress mark colors (Resound-specific) */
+  --color-stressed: #00ffff;
+  --color-unstressed: #6b7280;
+  --color-secondary-stress: #ffb432;
 
-  /* Fonts */
-  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Consolas', monospace;
+  /* Typography (website canonical: JetBrains Mono primary) */
+  --font-sans: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-serif: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
 }
 
-/* Global reset */
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
-html, body, #root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
+html {
+  margin: 0 !important;
+  padding: 0 !important;
   overflow: clip !important;
-  background: var(--color-bg);
-  color: var(--color-fg);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #000; }
-::-webkit-scrollbar-thumb { background: var(--color-pine-dim); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-pine); }
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
 
-/* Selection */
+#root {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+body {
+  font-family: var(--font-mono);
+  color: var(--color-fg);
+  background-color: var(--color-bg);
+  line-height: 1.6;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 ::selection {
-  background: var(--color-rust);
-  color: var(--color-fg-bright);
+  background-color: var(--color-selection);
+  color: #ffffff;
+}
+
+/* Scrollbar styling matching website */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-pine-dim);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-pine);
 }
 
 /* Textarea styling */
 textarea {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.6;
 }
 

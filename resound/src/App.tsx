@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { loadCMUDict } from './engine/cmudict'
 import { PoemInput } from './components/PoemInput'
 import { AnalysisOutput } from './components/AnalysisOutput'
+import { TuiShell } from './components/TuiShell'
 import type { PoemAnalysis, AnalysisOptions } from './engine/types'
 
 function App() {
@@ -13,6 +14,22 @@ function App() {
   const [dictStatus, setDictStatus] = useState('Loading dictionary...')
 
   const dictRef = useRef<Map<string, string[][]> | null>(null)
+  const inputPaneRef = useRef<HTMLElement>(null)
+  const outputPaneRef = useRef<HTMLElement>(null)
+
+  const tuiPanes = useMemo(() => [
+    { name: 'input', ref: inputPaneRef },
+    { name: 'output', ref: outputPaneRef },
+  ], [])
+
+  const tuiShortcuts = useMemo(() => [
+    {
+      category: 'Resound',
+      items: [
+        { keys: ['Ctrl+Enter'], description: 'Analyze poem' },
+      ],
+    },
+  ], [])
 
   const options: AnalysisOptions = {
     showIPA: false,
@@ -64,7 +81,8 @@ function App() {
       overflow: 'hidden',
       display: 'flex',
       flexDirection: 'column',
-      background: '#0a0a0a',
+      background: 'var(--color-bg)',
+      paddingBottom: '28px',
     }}>
       {/* Header */}
       <header style={{
@@ -79,7 +97,7 @@ function App() {
           fontSize: '18px',
           fontWeight: 600,
           letterSpacing: '-0.02em',
-          color: '#7accc8',
+          color: 'var(--color-cyan)',
           margin: 0,
         }}>
           Resound
@@ -89,7 +107,7 @@ function App() {
         <span style={{
           fontFamily: 'var(--font-mono)',
           fontSize: '11px',
-          color: dictLoaded ? '#5a6868' : '#c4a882',
+          color: dictLoaded ? 'var(--color-fg-dim)' : 'var(--color-amber)',
         }}>
           {dictStatus}
         </span>
@@ -98,7 +116,7 @@ function App() {
       {/* Border line */}
       <div style={{
         height: '1px',
-        background: '#2a4d4d',
+        background: 'var(--color-border)',
         flexShrink: 0,
       }} />
 
@@ -111,11 +129,12 @@ function App() {
         overflow: 'hidden',
       }}>
         {/* Left: Poem input (40%) */}
-        <section style={{
-          borderRight: '1px solid #1a2525',
+        <section ref={inputPaneRef} tabIndex={-1} style={{
+          borderRight: '1px solid var(--color-border)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          outline: 'none',
         }}>
           <PoemInput
             poemText={poemText}
@@ -129,10 +148,11 @@ function App() {
         </section>
 
         {/* Right: Analysis output (60%) */}
-        <section style={{
+        <section ref={outputPaneRef} tabIndex={-1} style={{
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
+          outline: 'none',
         }}>
           <AnalysisOutput
             analysis={analysis}
@@ -141,6 +161,7 @@ function App() {
           />
         </section>
       </main>
+      <TuiShell appName="resound" panes={tuiPanes} shortcuts={tuiShortcuts} />
     </div>
   )
 }

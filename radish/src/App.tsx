@@ -6,6 +6,7 @@ import { LineageTimeline } from './components/LineageTimeline'
 import { DetailCard } from './components/DetailCard'
 import { EtymologyGraph } from './components/EtymologyGraph'
 import { PuzzleGame } from './components/PuzzleGame'
+import { TuiShell } from './components/TuiShell'
 
 type View = 'explore' | 'rootforge'
 
@@ -110,6 +111,25 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const shellRef = useRef<HTMLDivElement>(null)
+  const leftPaneRef = useRef<HTMLElement>(null)
+  const centerPaneRef = useRef<HTMLElement>(null)
+  const rightPaneRef = useRef<HTMLElement>(null)
+
+  const tuiPanes = useMemo(() => [
+    { name: 'timeline', ref: leftPaneRef },
+    { name: 'graph', ref: centerPaneRef },
+    { name: 'detail', ref: rightPaneRef },
+  ], [])
+
+  const tuiShortcuts = useMemo(() => [
+    {
+      category: 'Radish',
+      items: [
+        { keys: ['1'], description: 'Explore view' },
+        { keys: ['2'], description: 'Root Forge view' },
+      ],
+    },
+  ], [])
 
   // Random example words, picked fresh each mount
   const exampleWords = useMemo(() => {
@@ -342,7 +362,7 @@ function App() {
   const detailWord = selectedNodeWord ?? currentWord
 
   return (
-    <div ref={shellRef} className="flex flex-col" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
+    <div ref={shellRef} className="flex flex-col pb-7" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
       <header className="border-b border-[var(--color-border)] px-4 py-2 flex items-center gap-4 shrink-0 min-w-0">
         <h1 className="font-mono text-xl font-semibold tracking-tight shrink-0 text-[var(--color-pine-bright)]">
@@ -351,9 +371,9 @@ function App() {
         <nav className="flex gap-1">
           <button
             onClick={() => setActiveView('explore')}
-            className={`px-4 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
               activeView === 'explore'
-                ? 'bg-[var(--color-pine)] text-[var(--color-bg)]'
+                ? 'border border-[var(--color-pine)] text-[var(--color-pine)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]'
             }`}
           >
@@ -361,9 +381,9 @@ function App() {
           </button>
           <button
             onClick={() => setActiveView('rootforge')}
-            className={`px-4 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer ${
               activeView === 'rootforge'
-                ? 'bg-[var(--color-pine)] text-[var(--color-bg)]'
+                ? 'border border-[var(--color-pine)] text-[var(--color-pine)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]'
             }`}
           >
@@ -382,7 +402,7 @@ function App() {
               </div>
 
               {error && (
-                <div className="mx-6 mb-2 px-4 py-3 rounded-md bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic shrink-0">
+                <div className="mx-6 mb-2 px-4 py-3 bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic shrink-0">
                   {error}
                 </div>
               )}
@@ -397,7 +417,7 @@ function App() {
                 }}
               >
                 {/* Left: Lineage Timeline */}
-                <aside className="overflow-y-auto overflow-x-hidden min-w-0">
+                <aside ref={leftPaneRef} tabIndex={-1} className="overflow-y-auto overflow-x-hidden min-w-0 outline-none focus:ring-1 focus:ring-[var(--color-border)]">
                   <LineageTimeline
                     stages={currentWord.etymology.stages}
                     onStageClick={handleStageClick}
@@ -406,7 +426,7 @@ function App() {
                 </aside>
 
                 {/* Center: Etymology tree */}
-                <section className="min-w-0 min-h-0 rounded border border-[var(--color-border)] overflow-hidden">
+                <section ref={centerPaneRef} tabIndex={-1} className="min-w-0 min-h-0 border border-[var(--color-border)] overflow-hidden outline-none focus:ring-1 focus:ring-[var(--color-pine)]">
                   {loading ? (
                     <div className="w-full h-full flex items-center justify-center bg-[var(--color-bg-secondary)]">
                       <div className="text-[var(--color-fg-dim)] text-sm animate-pulse">
@@ -427,7 +447,7 @@ function App() {
                 </section>
 
                 {/* Right: Detail card */}
-                <aside className="overflow-y-auto overflow-x-hidden min-w-0 pr-1">
+                <aside ref={rightPaneRef} tabIndex={-1} className="overflow-y-auto overflow-x-hidden min-w-0 pr-1 outline-none focus:ring-1 focus:ring-[var(--color-border)]">
                   <DetailCard word={detailWord} />
                 </aside>
               </div>
@@ -444,7 +464,7 @@ function App() {
                 </p>
                 <SearchBar onSearch={doLookup} loading={loading} />
                 {error && (
-                  <div className="mt-4 px-4 py-3 rounded-md bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic">
+                  <div className="mt-4 px-4 py-3 bg-[var(--color-parchment-dark)] text-[var(--color-ink-light)] text-sm font-serif italic">
                     {error}
                   </div>
                 )}
@@ -453,7 +473,7 @@ function App() {
                     <button
                       key={w}
                       onClick={() => doLookup(w)}
-                      className="px-3 py-1.5 rounded text-sm font-mono border border-[var(--color-border)]
+                      className="px-3 py-1.5 text-sm font-mono border border-[var(--color-border)]
                         text-[var(--color-fg-dim)] hover:text-[var(--color-pine-bright)] hover:bg-[var(--color-bg-secondary)]
                         transition-colors cursor-pointer"
                     >
@@ -470,6 +490,7 @@ function App() {
           </div>
         )}
       </main>
+      <TuiShell appName="radish" panes={tuiPanes} shortcuts={tuiShortcuts} />
     </div>
   )
 }

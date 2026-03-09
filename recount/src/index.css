@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core palette (website canonical) */
+  --color-bg: #0d0d0d;
+  --color-bg-secondary: #111414;
+  --color-fg: #e5e7eb;
+  --color-fg-dim: #6b7280;
+  --color-fg-bright: #f3f4f6;
+  --color-border: #004d40;
+  --color-selection: #b7410e;
+
+  /* Accent palette (website canonical) */
+  --color-pine: #00ffff;
+  --color-pine-dim: #004d40;
+  --color-pine-bright: #a5f3fc;
+  --color-rust: #b7410e;
+  --color-rust-bright: #ff2a00;
+  --color-amber: #ffb432;
+  --color-sand: #ffb432;
+  --color-sand-bright: #ffd580;
+  --color-sage: #a5f3fc;
+  --color-sage-bright: #cffafe;
+  --color-slate: #6b7280;
+  --color-slate-bright: #9ca3af;
+  --color-cyan: #00ffff;
+  --color-blood: #ff2a00;
+
+  /* Platform colors */
+  --color-twitter: #00ffff;
+  --color-reddit: #ff2a00;
+  --color-spotify: #a5f3fc;
+  --color-discord: #6b7280;
+  --color-google: #ffb432;
+  --color-chatgpt: #a5f3fc;
+  --color-claude: #b7410e;
+  --color-amazon: #ffb432;
+  --color-tumblr: #6b7280;
+
+  /* Typography (website canonical: JetBrains Mono primary) */
+  --font-sans: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-serif: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+}
+
+html {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+body {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+#root {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: clip !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+}
+
+body {
+  font-family: var(--font-mono);
+  color: var(--color-fg);
+  background-color: var(--color-bg);
+  line-height: 1.6;
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-selection);
+  color: #ffffff;
+}
+
+/* Scrollbar styling matching website */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-pine-dim);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-pine);
+}

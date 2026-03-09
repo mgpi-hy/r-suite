@@ -58,7 +58,7 @@ export function DetailCard({ word }: DetailCardProps) {
                 <button
                   key={m.id}
                   title={`${m.type}: "${m.meaning}" (${m.origin_language.name})`}
-                  className="px-2.5 py-1 rounded text-sm font-mono font-medium transition-transform hover:scale-105 cursor-pointer"
+                  className="px-2.5 py-1 text-sm font-mono font-medium transition-transform hover:scale-105 cursor-pointer"
                   style={{
                     backgroundColor: style.bg,
                     color: style.text,
@@ -82,7 +82,7 @@ export function DetailCard({ word }: DetailCardProps) {
           <ol className="space-y-1.5">
             {word.definitions.slice(0, 4).map((def, i) => (
               <li key={i} className="text-sm leading-snug text-[var(--color-fg)]">
-                <span className="inline-block font-mono text-xs text-[var(--color-sand)] bg-[var(--color-bg-secondary)] rounded px-1 py-0.5 mr-1.5 border border-[var(--color-border)]">
+                <span className="inline-block font-mono text-xs text-[var(--color-sand)] bg-[var(--color-bg-secondary)] px-1 py-0.5 mr-1.5 border border-[var(--color-border)]">
                   {def.pos}
                 </span>
                 {def.gloss}
@@ -118,7 +118,7 @@ export function DetailCard({ word }: DetailCardProps) {
       {/* Language family indicator */}
       <div className="flex items-center gap-2 text-xs text-[var(--color-fg-dim)]">
         <div
-          className="w-3 h-3 rounded-sm"
+          className="w-3 h-3"
           style={{ backgroundColor: FAMILY_COLORS[word.language.family] }}
         />
         {word.language.name} ({word.language.family})

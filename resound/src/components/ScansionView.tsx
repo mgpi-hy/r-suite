@@ -11,9 +11,9 @@ export function ScansionView({ line, options }: ScansionViewProps) {
 
   // Build scansion marks from the stress pattern
   const marks = line.stressPattern.map(s => {
-    if (s === 1) return { char: stressed, color: '#7accc8' }
-    if (s === 2) return { char: stressed, color: '#c4a882' }
-    return { char: unstressed, color: '#5a6868' }
+    if (s === 1) return { char: stressed, color: 'var(--color-cyan)', bold: true }
+    if (s === 2) return { char: stressed, color: 'var(--color-amber)', bold: false }
+    return { char: unstressed, color: 'var(--color-fg-dim)', bold: false }
   })
 
   // Build per-word stress display aligned with text
@@ -38,7 +38,7 @@ export function ScansionView({ line, options }: ScansionViewProps) {
     }}>
       {/* Line number */}
       <span style={{
-        color: '#5a6868',
+        color: 'var(--color-fg-dim)',
         width: '28px',
         textAlign: 'right',
         flexShrink: 0,
@@ -64,7 +64,7 @@ export function ScansionView({ line, options }: ScansionViewProps) {
               {wb.stresses.map((m, mi) => (
                 <span key={mi} style={{
                   color: m.color,
-                  fontWeight: m.color === '#7accc8' ? 700 : 400,
+                  fontWeight: m.bold ? 700 : 400,
                   letterSpacing: '0.15em',
                 }}>
                   {m.char}
@@ -73,7 +73,7 @@ export function ScansionView({ line, options }: ScansionViewProps) {
             </span>
           ))}
           {/* Syllable count */}
-          <span style={{ color: '#5a6868', fontSize: '10px', marginLeft: '4px' }}>
+          <span style={{ color: 'var(--color-fg-dim)', fontSize: '10px', marginLeft: '4px' }}>
             [{line.syllableCount}]
           </span>
         </div>
@@ -83,19 +83,19 @@ export function ScansionView({ line, options }: ScansionViewProps) {
           display: 'flex',
           gap: '0',
           whiteSpace: 'pre-wrap',
-          color: '#e8f0f0',
+          color: 'var(--color-fg-bright)',
         }}>
           <span>{line.text}</span>
 
           {/* Enjambment marker */}
           {line.isEnjambed && (
-            <span style={{ color: '#c4a882', marginLeft: '6px', fontSize: '11px' }}>{'->'}</span>
+            <span style={{ color: 'var(--color-amber)', marginLeft: '6px', fontSize: '11px' }}>{'->'}</span>
           )}
         </div>
 
         {/* Caesura indicator */}
         {line.hasCaesura && (
-          <div style={{ color: '#5a6868', fontSize: '10px', marginTop: '1px' }}>
+          <div style={{ color: 'var(--color-fg-dim)', fontSize: '10px', marginTop: '1px' }}>
             {'// caesura'}
           </div>
         )}

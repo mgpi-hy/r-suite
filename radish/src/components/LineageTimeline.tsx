@@ -41,7 +41,7 @@ export function LineageTimeline({ stages, onStageClick, selectedStage }: Lineage
 
             <button
               onClick={() => onStageClick(stage)}
-              className={`w-full text-left flex items-start gap-3 px-1 py-2 rounded transition-colors cursor-pointer group ${
+              className={`w-full text-left flex items-start gap-3 px-1 py-2 transition-colors cursor-pointer group ${
                 isSelected ? 'bg-[var(--color-bg-secondary)]' : 'hover:bg-[var(--color-bg-secondary)]/50'
               }`}
             >

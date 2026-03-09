@@ -81,7 +81,7 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
           onKeyDown={handleKeyDown}
           placeholder="Look up a word..."
           disabled={loading}
-          className="w-full px-5 py-3 text-base font-mono rounded
+          className="w-full px-5 py-3 text-base font-mono
             bg-[var(--color-bg-secondary)] border border-[var(--color-border)]
             text-[var(--color-fg-bright)]
             placeholder:text-[var(--color-fg-dim)] placeholder:italic
@@ -97,7 +97,7 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
 
       {/* Suggestions dropdown */}
       {showSuggestions && filtered.length > 0 && (
-        <ul className="absolute z-50 w-full mt-1 py-1 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] rounded shadow-lg overflow-hidden">
+        <ul className="absolute z-50 w-full mt-1 py-1 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] shadow-lg overflow-hidden">
           {filtered.map((word, i) => (
             <li
               key={word}
