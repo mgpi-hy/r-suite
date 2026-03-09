@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, type RefObject } from 'react'
+import { useEffect, useState, useCallback, useRef, type RefObject } from 'react'
 
 interface ShortcutItem {
   keys: string[]
@@ -120,10 +120,24 @@ function applyTheme(name: ThemeName) {
   document.body.style.color = t.text
 }
 
+const APPS = ['radish', 'resound', 'recount'] as const
+
+interface CliLine {
+  type: 'input' | 'output' | 'error'
+  text: string
+}
+
 export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synestheizure.com' }: TuiShellProps) {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showThemes, setShowThemes] = useState(false)
+  const [showCli, setShowCli] = useState(false)
+  const [cliInput, setCliInput] = useState('')
+  const [cliHistory, setCliHistory] = useState<CliLine[]>([])
+  const [cmdHistory, setCmdHistory] = useState<string[]>([])
+  const [cmdIndex, setCmdIndex] = useState(-1)
   const [focusIndex, setFocusIndex] = useState(-1)
+  const cliInputRef = useRef<HTMLInputElement>(null)
+  const cliScrollRef = useRef<HTMLDivElement>(null)
   const [theme, setTheme] = useState<ThemeName>(() => {
     try {
       const saved = localStorage.getItem('r-suite-theme')
@@ -142,11 +156,153 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
 
   const isInputFocused = useCallback(() => {
     const el = document.activeElement
+    if (el === cliInputRef.current) return false // CLI input is handled separately
     return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
   }, [])
 
+  // Auto-scroll CLI output
+  useEffect(() => {
+    if (cliScrollRef.current) {
+      cliScrollRef.current.scrollTop = cliScrollRef.current.scrollHeight
+    }
+  }, [cliHistory])
+
+  // Focus CLI input when opened
+  useEffect(() => {
+    if (showCli) {
+      setTimeout(() => cliInputRef.current?.focus(), 50)
+    }
+  }, [showCli])
+
+  const addOutput = useCallback((text: string, type: 'output' | 'error' = 'output') => {
+    setCliHistory(prev => [...prev, { type, text }])
+  }, [])
+
+  const handleCliSubmit = useCallback(() => {
+    const raw = cliInput.trim()
+    if (!raw) return
+
+    setCliHistory(prev => [...prev, { type: 'input', text: raw }])
+    setCmdHistory(prev => [raw, ...prev].slice(0, 50))
+    setCmdIndex(-1)
+    setCliInput('')
+
+    const parts = raw.split(/\s+/)
+    const cmd = parts[0].toLowerCase()
+    const args = parts.slice(1)
+
+    switch (cmd) {
+      case 'help': {
+        addOutput('Available commands:')
+        addOutput('  cd <path>      Navigate (cd .., cd /, cd radish, cd resound, cd recount)')
+        addOutput('  ls             List available apps')
+        addOutput('  theme [name]   Show or change theme (default, gruvbox, dracula, bloodmoon, seraph)')
+        addOutput('  clear          Clear CLI output')
+        addOutput('  pwd            Show current path')
+        addOutput('  whoami         About this app')
+        addOutput('  help           Show this help')
+        break
+      }
+      case 'clear': {
+        setCliHistory([])
+        break
+      }
+      case 'pwd': {
+        addOutput(`~/SYNESTHEIZURE/${appName.toUpperCase()}`)
+        break
+      }
+      case 'ls': {
+        const apps = APPS.map(a => a === appName ? `${a}/  <-- you are here` : `${a}/`)
+        addOutput('~/SYNESTHEIZURE/')
+        apps.forEach(a => addOutput(`  ${a}`))
+        break
+      }
+      case 'cd': {
+        const target = (args[0] || '').replace(/\/$/, '').toLowerCase()
+        if (!target || target === '~' || target === '/') {
+          window.location.href = siteUrl
+        } else if (target === '..' || target === '~/synestheizure' || target === 'synestheizure') {
+          window.location.href = siteUrl
+        } else if (APPS.includes(target as typeof APPS[number])) {
+          if (target === appName) {
+            addOutput(`Already in ${appName}`)
+          } else {
+            window.location.href = `${siteUrl}/${target}/`
+          }
+        } else {
+          addOutput(`cd: no such directory: ${target}`, 'error')
+          addOutput('Try: cd radish, cd resound, cd recount, cd ..')
+        }
+        break
+      }
+      case 'theme': {
+        const name = args[0]?.toLowerCase()
+        if (!name) {
+          addOutput(`Current theme: ${theme}`)
+          addOutput(`Available: ${Object.keys(THEMES).join(', ')}`)
+        } else if (name in THEMES) {
+          setTheme(name as ThemeName)
+          addOutput(`Theme set to: ${name}`)
+        } else {
+          addOutput(`Unknown theme: ${name}`, 'error')
+          addOutput(`Available: ${Object.keys(THEMES).join(', ')}`)
+        }
+        break
+      }
+      case 'whoami': {
+        addOutput(`${appName} — part of the SYNESTHEIZURE r-suite`)
+        const descriptions: Record<string, string> = {
+          radish: 'Etymology visualizer and word origin explorer',
+          resound: 'Prosody analyzer for poetry and verse',
+          recount: 'Personal data archaeology dashboard',
+        }
+        addOutput(descriptions[appName] || '')
+        break
+      }
+      default: {
+        addOutput(`command not found: ${cmd}`, 'error')
+        addOutput('Type "help" for available commands')
+      }
+    }
+  }, [cliInput, appName, siteUrl, theme, addOutput, setTheme])
+
+  const handleCliKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      handleCliSubmit()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setShowCli(false)
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (cmdHistory.length > 0) {
+        const next = Math.min(cmdIndex + 1, cmdHistory.length - 1)
+        setCmdIndex(next)
+        setCliInput(cmdHistory[next])
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (cmdIndex > 0) {
+        const next = cmdIndex - 1
+        setCmdIndex(next)
+        setCliInput(cmdHistory[next])
+      } else {
+        setCmdIndex(-1)
+        setCliInput('')
+      }
+    }
+  }, [handleCliSubmit, cmdHistory, cmdIndex])
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      // : opens CLI (vim-style, not in inputs)
+      if (e.key === ':' && !e.ctrlKey && !e.metaKey && !isInputFocused() && !showShortcuts && !showCli) {
+        e.preventDefault()
+        setShowCli(true)
+        setShowThemes(false)
+        return
+      }
+
       // ? toggles shortcuts overlay (not in inputs)
       if (e.key === '?' && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
         e.preventDefault()
@@ -164,6 +320,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
 
       // Escape closes any overlay
       if (e.key === 'Escape') {
+        if (showCli) { setShowCli(false); return }
         if (showShortcuts) { setShowShortcuts(false); return }
         if (showThemes) { setShowThemes(false); return }
       }
@@ -191,13 +348,14 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showShortcuts, showThemes, focusIndex, panes, isInputFocused])
+  }, [showShortcuts, showThemes, showCli, focusIndex, panes, isInputFocused])
 
   const allShortcuts: ShortcutCategory[] = [
     ...shortcuts,
     {
       category: 'Global',
       items: [
+        { keys: [':'], description: 'Open command line' },
         { keys: ['?'], description: 'Toggle keyboard shortcuts' },
         { keys: ['t'], description: 'Toggle theme picker' },
         { keys: ['Tab'], description: 'Cycle focus between panes' },
@@ -211,6 +369,84 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
 
   return (
     <>
+      {/* CLI */}
+      {showCli && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            left: 0,
+            right: 0,
+            zIndex: 42,
+            fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
+            fontSize: '12px',
+          }}
+        >
+          {/* CLI output history */}
+          {cliHistory.length > 0 && (
+            <div
+              ref={cliScrollRef}
+              style={{
+                maxHeight: '200px',
+                overflowY: 'auto',
+                background: t.bg,
+                borderTop: `1px solid ${t.border}`,
+                borderLeft: `1px solid ${t.border}`,
+                borderRight: `1px solid ${t.border}`,
+                padding: '6px 12px',
+              }}
+            >
+              {cliHistory.map((line, i) => (
+                <div key={i} style={{
+                  color: line.type === 'input' ? t.cyan
+                    : line.type === 'error' ? t.blood
+                    : t.text,
+                  lineHeight: '1.5',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}>
+                  {line.type === 'input' ? `$ ${line.text}` : `  ${line.text}`}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* CLI input */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: t.bg,
+              borderTop: `1px solid ${t.border}`,
+              borderBottom: `1px solid ${t.border}`,
+              padding: '4px 12px',
+            }}
+          >
+            <span style={{ color: t.amber, marginRight: '8px', fontWeight: 600 }}>
+              ~/SYNESTHEIZURE/{appName.toUpperCase()} $
+            </span>
+            <input
+              ref={cliInputRef}
+              type="text"
+              value={cliInput}
+              onChange={e => setCliInput(e.target.value)}
+              onKeyDown={handleCliKeyDown}
+              placeholder='Type "help" for commands'
+              style={{
+                flex: 1,
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                color: t.bright,
+                fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
+                fontSize: '12px',
+                caretColor: t.cyan,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Status bar */}
       <div
         style={{
@@ -303,7 +539,9 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
           </button>
 
           <span style={{ color: `${t.text}80` }}>
-            <kbd style={{ padding: '0 4px', background: t.border, color: t.cyan, fontSize: '10px' }}>?</kbd> shortcuts
+            <kbd style={{ padding: '0 4px', background: t.border, color: t.cyan, fontSize: '10px' }}>:</kbd> cmd
+            {' '}
+            <kbd style={{ padding: '0 4px', background: t.border, color: t.cyan, fontSize: '10px' }}>?</kbd> keys
           </span>
         </div>
       </div>
