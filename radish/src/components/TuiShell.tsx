@@ -127,7 +127,7 @@ interface CliLine {
   text: string
 }
 
-export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synestheizure.com' }: TuiShellProps) {
+export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synestheizure.net' }: TuiShellProps) {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showThemes, setShowThemes] = useState(false)
   const [showCli, setShowCli] = useState(false)
@@ -219,7 +219,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
       }
       case 'cd': {
         const target = (args[0] || '').replace(/\/$/, '').toLowerCase()
-        if (!target || target === '~' || target === '/') {
+        if (!target || target === '~' || target === '/' || target === 'main') {
           window.location.href = siteUrl
         } else if (target === '..' || target === '~/synestheizure' || target === 'synestheizure') {
           window.location.href = siteUrl
@@ -483,10 +483,10 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synesth
           <span style={{ color: t.dim, margin: '0 6px' }}>|</span>
 
           {/* Sister app links */}
-          {['radish', 'resound', 'recount'].filter(a => a !== appName).map(app => (
+          {['main', 'radish', 'resound', 'recount'].filter(a => a !== appName).map(app => (
             <a
               key={app}
-              href={`${siteUrl}/${app}/`}
+              href={app === 'main' ? siteUrl : `${siteUrl}/${app}/`}
               style={{
                 color: t.dim,
                 textDecoration: 'none',
