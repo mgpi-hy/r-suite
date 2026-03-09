@@ -69,6 +69,37 @@ Both use Grade 3 sentence structure and vocabulary. Only the second respects the
     sections.push(`The target level is ${gradeLabel(request.gradeLevel)} for a ${request.audienceAge}-year-old student (age-typical placement). Match both linguistic complexity and content maturity to this level.`);
   }
 
+  // ── 2b. ELL/WIDA Mode ──
+  if (request.ellMode && request.widaLevel) {
+    const widaConstraints: Record<number, string> = {
+      1: "Level 1 (Entering): Use simple present tense only. High-frequency words (top 1000). One clause per sentence. Maximum 5-8 words per sentence. Rely on visual support cues (list items, numbered steps, bold key terms). Define every content-area term inline.",
+      2: "Level 2 (Emerging): Simple sentences with basic connectors (and, but, so). Introduce content vocabulary with immediate context clues. 8-12 words per sentence. Use repetitive sentence frames. Phrase-level responses expected.",
+      3: "Level 3 (Developing): Expanded sentences with varied connectors. Content vocabulary with embedded glossing (parenthetical definitions on first use). 10-15 words per sentence. Introduce academic sentence starters.",
+      4: "Level 4 (Expanding): Approaching grade-level sentence complexity. Content-specific and some technical vocabulary with context support. Varied sentence lengths. Reduce scaffolding to key terms only.",
+      5: "Level 5 (Bridging): Near grade-level complexity. Technical and specialized vocabulary with minimal support. Complex sentences acceptable. Academic register with natural transitions.",
+      6: "Level 6 (Reaching): Grade-level language. No additional linguistic scaffolding needed beyond standard adaptation.",
+    };
+
+    sections.push(`ELL/WIDA MODE ACTIVE — WIDA Level ${request.widaLevel}
+
+This student is an English Language Learner. Apply WIDA-aligned linguistic constraints IN ADDITION to the grade-level adaptation.
+
+LINGUISTIC CONSTRAINTS:
+${widaConstraints[request.widaLevel] || widaConstraints[3]}
+
+BICS vs. CALP AWARENESS:
+- Social/conversational language (BICS) is acquired in 1-2 years. Academic language (CALP) takes 5-7 years.
+- This student may sound fluent in conversation but struggle with academic text. Do not assume oral fluency equals reading comprehension.
+- Academic vocabulary is the primary barrier. Content words (photosynthesis, democracy, denominator) must be explicitly taught, not assumed.
+
+SCAFFOLDING STRATEGIES:
+- Flag academic vocabulary with inline definitions on first use: "erosion (when water or wind wears away land)"
+- For Spanish-speaking students, note cognates in parentheses when available: "conclusion (cognate: conclusión)"
+- Use visual cues: bold key terms, numbered sequences, bullet points for parallel information
+- Front-load key vocabulary before the main content when possible
+- Preserve content complexity — simplify the English, not the ideas`);
+  }
+
   // ── 3. Content Preservation ──
   sections.push(`CONTENT PRESERVATION: "Simplify the vehicle, not the cargo."
 
@@ -142,7 +173,7 @@ Specific instructions for reading passage adaptation:
 - Maintain any text features (headings, bullet points, bold terms) in adapted form
 - If the passage includes dialogue, preserve the dialogue structure
 - If the passage includes quotations from sources, preserve the attribution`);
-  } else {
+  } else if (request.contentType === "word_problem") {
     sections.push(`CONTENT TYPE: WORD PROBLEM
 
 Specific instructions for word problem adaptation:
@@ -153,6 +184,39 @@ Specific instructions for word problem adaptation:
 - If the original has multiple parts (a, b, c), preserve all parts
 - Do not add hints or solution steps unless the original included them
 - Ensure units are consistent and clearly stated`);
+  } else if (request.contentType === "science_text") {
+    sections.push(`CONTENT TYPE: SCIENCE TEXT
+
+Specific instructions for science text adaptation:
+- Preserve experimental logic: hypothesis, procedure, observation, conclusion structure
+- Maintain all variables (independent, dependent, controlled) and their relationships
+- Keep data references intact (numbers, units, measurements)
+- Preserve cause-and-effect chains in scientific explanations
+- Domain vocabulary (photosynthesis, mitosis, velocity) should be kept with scaffolding, not replaced
+- If the text describes a process, maintain the correct sequence of steps
+- Preserve any safety warnings or procedural cautions`);
+  } else if (request.contentType === "social_studies_text") {
+    sections.push(`CONTENT TYPE: SOCIAL STUDIES TEXT
+
+Specific instructions for social studies text adaptation:
+- Preserve primary source attribution ("According to..." "In the words of...")
+- Maintain chronological accuracy and temporal relationships
+- Keep multiple perspectives when present; do not flatten to a single viewpoint
+- Preserve geographic and cultural specificity (place names, cultural terms)
+- Maintain causal chains in historical explanations
+- Keep any citations or source references
+- Do not sanitize controversial historical content; simplify the language, not the history`);
+  } else if (request.contentType === "procedural_text") {
+    sections.push(`CONTENT TYPE: PROCEDURAL TEXT
+
+Specific instructions for procedural text adaptation:
+- Preserve exact step order; never reorder procedural steps
+- Keep all safety warnings and cautions, adapting language but not removing them
+- Maintain materials/ingredients lists completely
+- Use numbered steps for sequential procedures
+- Keep measurement units and quantities exact
+- Preserve conditional logic ("if X, then Y")
+- Use imperative mood for instructions at all grade levels`);
   }
 
   // ── 8. Content-Type Mismatch Warnings ──
@@ -182,10 +246,18 @@ You MUST respond with valid JSON matching this exact schema. No text before or a
   ],
   "readability_metrics": {
     "estimated_original_grade_level": 8.5,
-    "estimated_adapted_grade_level": 3.2
+    "estimated_adapted_grade_level": 3.2,
+    "lexile_estimate_original": 1050,
+    "lexile_estimate_adapted": 510,
+    "fp_level_original": "Z",
+    "fp_level_adapted": "M",
+    "fk_score_original": 8.0,
+    "fk_score_adapted": 3.2
   },
   "warnings": ["Any issues, limitations, or concerns about the adaptation"]
 }
+
+For readability_metrics, estimate Lexile scores using sentence length and word frequency patterns. Estimate Fountas & Pinnell levels using the standard grade-to-F&P mapping (K=A-C, 1=C-I, 2=I-M, 3=M-P, 4=P-S, 5=S-V, 6=V-Y, 7-8=W-Z). Estimate Flesch-Kincaid grade level using the standard formula basis (sentence length and syllable count patterns).
 
 Guidelines for adaptation_notes:
 - Include 3-8 notes highlighting the most significant changes
