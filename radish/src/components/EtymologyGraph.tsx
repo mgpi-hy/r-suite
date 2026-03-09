@@ -47,8 +47,8 @@ function TreeNode({
       className="relative flex flex-col items-start border cursor-pointer
         hover:shadow-md hover:scale-[1.04] active:scale-[0.97] transition-all shrink-0"
       style={{
-        borderColor: isCenter ? accent : "#2a3535",
-        background: isCenter ? familyBg(node.language.family) : "#0f1212",
+        borderColor: isCenter ? accent : "var(--color-border)",
+        background: isCenter ? familyBg(node.language.family) : "var(--color-bg-secondary)",
         padding: "6px 12px 6px 14px",
         borderLeft: `4px solid ${accent}`,
         borderWidth: isCenter ? "2px 2px 2px 4px" : "1px 1px 1px 4px",
@@ -56,13 +56,13 @@ function TreeNode({
     >
       <span
         className="font-semibold leading-tight whitespace-nowrap"
-        style={{ fontSize: isCenter ? 15 : 13, color: "#e8f0f0" }}
+        style={{ fontSize: isCenter ? 15 : 13, color: "var(--color-fg-bright)" }}
       >
         {node.lemma}
       </span>
       <span
         className="leading-tight whitespace-nowrap"
-        style={{ fontSize: 10, color: "#5a6868" }}
+        style={{ fontSize: 10, color: "var(--color-fg-dim)" }}
       >
         {node.language.name}
       </span>
@@ -72,7 +72,7 @@ function TreeNode({
 
 // ---------- arrow ----------
 
-function Arrow({ color = "#3d7070" }: { color?: string }) {
+function Arrow({ color = "var(--color-border)" }: { color?: string }) {
   return (
     <svg width={24} height={14} viewBox="0 0 24 14" className="shrink-0 mx-0.5">
       <line x1={0} y1={7} x2={18} y2={7} stroke={color} strokeWidth={1.5} />
@@ -188,8 +188,8 @@ export function EtymologyGraph({
 
   if (empty) {
     return (
-      <div className="w-full h-full flex items-center justify-center" style={{ background: "#0a0a0a" }}>
-        <p className="text-[#5a6868] text-sm">Search for a word to see its etymology graph.</p>
+      <div className="w-full h-full flex items-center justify-center" style={{ background: "var(--color-bg)" }}>
+        <p className="text-[var(--color-fg-dim)] text-sm">Search for a word to see its etymology graph.</p>
       </div>
     );
   }
@@ -198,12 +198,12 @@ export function EtymologyGraph({
     <div
       ref={containerRef}
       className="relative w-full h-full flex flex-col justify-center overflow-auto"
-      style={{ background: "#0a0a0a" }}
+      style={{ background: "var(--color-bg)" }}
     >
       <div className="px-5 py-4 space-y-4">
         {/* Main etymology chain, centered */}
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-[#5a6868] font-medium mb-2">
+          <div className="text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)] font-medium mb-2">
             Etymology chain
           </div>
           <div className="flex items-center justify-center flex-wrap gap-y-2">
@@ -225,7 +225,7 @@ export function EtymologyGraph({
         {/* Descendants / Derived */}
         {descendants.length > 0 && (
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#5a6868] font-medium mb-2">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)] font-medium mb-2">
               Derived / Descendants
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -246,7 +246,7 @@ export function EtymologyGraph({
         {/* Cognates */}
         {cognates.length > 0 && (
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#5a6868] font-medium mb-2">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)] font-medium mb-2">
               Cognates
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -267,7 +267,7 @@ export function EtymologyGraph({
         {/* Compounds */}
         {compounds.length > 0 && (
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#5a6868] font-medium mb-2">
+            <div className="text-[10px] uppercase tracking-wider text-[var(--color-fg-dim)] font-medium mb-2">
               Compounds / Affixes
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -286,7 +286,7 @@ export function EtymologyGraph({
         )}
 
         {/* Legend */}
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[#6a6560]">
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[var(--color-fg-dim)]">
           {families.map((f) => (
             <div key={f} className="flex items-center gap-1.5">
               <span
@@ -308,8 +308,8 @@ export function EtymologyGraph({
             top: tooltip.y,
             transform: "translate(-50%, -100%)",
             background: "rgba(15, 18, 18, 0.95)",
-            color: "#e8f0f0",
-            border: "1px solid #2a3535",
+            color: "var(--color-fg-bright)",
+            border: "1px solid var(--color-border)",
             fontSize: 12,
             padding: "6px 10px",
             borderRadius: 0,

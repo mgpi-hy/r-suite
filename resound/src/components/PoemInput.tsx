@@ -205,7 +205,7 @@ export function PoemInput({
           flexShrink: 0,
         }}
         onMouseEnter={e => {
-          if (canAnalyze) e.currentTarget.style.background = '#006654'
+          if (canAnalyze) e.currentTarget.style.background = 'var(--color-pine-dim)'
         }}
         onMouseLeave={e => {
           if (canAnalyze) e.currentTarget.style.background = 'var(--color-border)'

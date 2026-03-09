@@ -26,7 +26,7 @@ export function GraphLegend({ families }: GraphLegendProps) {
         padding: "10px 14px",
         fontFamily: FONT,
         fontSize: 11,
-        color: "#4a4540",
+        color: "var(--color-fg-dim)",
         backdropFilter: "blur(6px)",
         maxWidth: 180,
       }}
@@ -68,7 +68,7 @@ export function GraphLegend({ families }: GraphLegendProps) {
               y1={4}
               x2={20}
               y2={4}
-              stroke="#6a6560"
+              stroke="var(--color-fg-dim)"
               strokeWidth={1.5}
               strokeDasharray={et.dash || undefined}
             />
