@@ -8,6 +8,7 @@ import { AnalysisPanel } from './components/AnalysisPanel'
 import { Sidebar } from './components/Sidebar'
 import { useWhatIf, WhatIfToggle } from './components/WhatIfMode'
 import { ExportImport } from './components/ExportImport'
+import { getDomain } from './engine/domains'
 import {
   initEngine,
   isEngineReady,
@@ -32,6 +33,14 @@ import type {
   ParadigmPreset,
 } from './engine/types'
 import { createTemplateCase } from './engine/templateCase'
+
+function deepCloneWithNewIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
+  return nodes.map(n => ({
+    ...n,
+    id: crypto.randomUUID(),
+    children: deepCloneWithNewIds(n.children),
+  }))
+}
 
 type ActiveView = 'outline' | 'flow' | 'graph'
 type RightPanel = 'detail' | 'analysis'
@@ -216,50 +225,23 @@ function App() {
     }
   }, [])
 
-  const handleNewCase = useCallback(async (title: string, side: string) => {
+  const handleNewCase = useCallback(async (title: string, side: string, domain: string = 'ld') => {
+    const domainDef = getDomain(domain)
+    const scaffold = domainDef?.defaultScaffold
+    const nodes = scaffold && scaffold.length > 0
+      ? scaffold.map(n => ({ ...n, id: crypto.randomUUID(), children: deepCloneWithNewIds(n.children) }))
+      : [createEmptyNode(domainDef?.nodeTypes[0]?.id ?? null)]
+
     const newCase: Case = {
       meta: {
         id: crypto.randomUUID(),
         title,
-        domain: 'ld',
+        domain,
         side,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },
-      nodes: [{
-        id: crypto.randomUUID(),
-        node_type: 'LdValue',
-        label: 'Value',
-        body: null,
-        source: null,
-        impact_weights: null,
-        metadata: {},
-        relation_confidence: 1.0,
-        relation_authority: 1.0,
-        children: [{
-          id: crypto.randomUUID(),
-          node_type: 'LdCriterion',
-          label: 'Criterion',
-          body: null,
-          source: null,
-          impact_weights: null,
-          metadata: {},
-          relation_confidence: 1.0,
-          relation_authority: 1.0,
-          children: [{
-            ...createEmptyNode('LdContention'),
-            label: 'Contention 1',
-            children: [{
-              ...createEmptyNode('LdClaim'),
-              label: 'Claim',
-              children: [
-                { ...createEmptyNode('LdWarrant'), label: 'Warrant' },
-                { ...createEmptyNode('LdImpact'), label: 'Impact' },
-              ],
-            }],
-          }],
-        }],
-      }],
+      nodes,
     }
     await saveCase(newCase)
     setCurrentCase(newCase)
@@ -461,6 +443,7 @@ function App() {
             <div ref={detailRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
               <NodeDetail
                 node={selectedNode}
+                domain={currentCase?.meta.domain}
                 onUpdate={handleNodeDetailUpdate}
               />
             </div>

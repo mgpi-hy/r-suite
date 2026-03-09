@@ -1,12 +1,17 @@
 import type { HierarchicalNode, NodeType } from '../engine/types'
-import { LD_NODE_TYPES, getNodeTypeLabel } from '../engine/types'
+import { getDomain, type DomainNodeType } from '../engine/domains'
+import { getAllSchemes } from '../engine/schemes'
 
 interface NodeDetailProps {
   node: HierarchicalNode | null
+  domain?: string
   onUpdate: (update: Partial<HierarchicalNode>) => void
 }
 
-export function NodeDetail({ node, onUpdate }: NodeDetailProps) {
+export function NodeDetail({ node, domain = 'ld', onUpdate }: NodeDetailProps) {
+  const domainDef = getDomain(domain)
+  const nodeTypes: DomainNodeType[] = domainDef?.nodeTypes ?? []
+  const schemes = getAllSchemes()
   if (!node) {
     return (
       <div className="flex flex-col h-full">
@@ -63,14 +68,11 @@ export function NodeDetail({ node, onUpdate }: NodeDetailProps) {
             className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono cursor-pointer"
           >
             <option value="">-- untyped --</option>
-            {LD_NODE_TYPES.map(t => {
-              const key = typeof t === 'string' ? t : ''
-              return (
-                <option key={key} value={key}>
-                  {getNodeTypeLabel(t)}
-                </option>
-              )
-            })}
+            {nodeTypes.map(t => (
+              <option key={t.id} value={t.id}>
+                {t.label} ({t.role})
+              </option>
+            ))}
           </select>
         </div>
 
@@ -100,6 +102,44 @@ export function NodeDetail({ node, onUpdate }: NodeDetailProps) {
             className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
             placeholder="Citation or source"
           />
+        </div>
+
+        {/* Scheme */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Argument Scheme
+          </label>
+          <select
+            value={node.metadata?.scheme ?? ''}
+            onChange={(e) => {
+              const val = e.target.value
+              onUpdate({
+                metadata: { ...node.metadata, scheme: val || undefined } as any,
+              })
+            }}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono cursor-pointer"
+          >
+            <option value="">-- none --</option>
+            {schemes.map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          {node.metadata?.scheme && (() => {
+            const scheme = schemes.find(s => s.id === node.metadata.scheme)
+            if (!scheme) return null
+            return (
+              <div className="mt-1 text-[10px] text-fg-dim">
+                <div className="mb-1">{scheme.description}</div>
+                <div className="text-[9px] text-amber uppercase tracking-wider mb-0.5">Critical Questions:</div>
+                {scheme.criticalQuestions.map(cq => (
+                  <div key={cq.id} className="pl-2 border-l border-border mb-0.5">
+                    <span className="text-fg">{cq.question}</span>
+                    <span className="text-fg-dim ml-1">({cq.attackType})</span>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
         </div>
 
         {/* Confidence */}

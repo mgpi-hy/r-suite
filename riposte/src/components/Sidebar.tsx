@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { CaseMetadata, ParadigmPreset } from '../engine/types'
+import { getAllDomains } from '../engine/domains'
 
 interface SidebarProps {
   cases: CaseMetadata[]
@@ -7,7 +8,7 @@ interface SidebarProps {
   paradigm: string
   paradigms: ParadigmPreset[]
   onSelectCase: (id: string) => void
-  onNewCase: (title: string, side: string) => void
+  onNewCase: (title: string, side: string, domain?: string) => void
   onDeleteCase: (id: string) => void
   onSetParadigm: (id: string) => void
   collapsed: boolean
@@ -36,13 +37,17 @@ export function Sidebar({
   const [showNewForm, setShowNewForm] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newSide, setNewSide] = useState('aff')
+  const [newDomain, setNewDomain] = useState('ld')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+
+  const domains = getAllDomains()
 
   const handleCreate = () => {
     if (newTitle.trim()) {
-      onNewCase(newTitle.trim(), newSide)
+      onNewCase(newTitle.trim(), newSide, newDomain)
       setNewTitle('')
       setNewSide('aff')
+      setNewDomain('ld')
       setShowNewForm(false)
     }
   }
@@ -119,6 +124,15 @@ export function Sidebar({
               placeholder="Case title"
               autoFocus
             />
+            <select
+              value={newDomain}
+              onChange={(e) => setNewDomain(e.target.value)}
+              className="w-full text-xs text-fg bg-bg-secondary border border-border px-1 py-0.5 outline-none focus:border-cyan font-mono cursor-pointer"
+            >
+              {domains.map(d => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
             <div className="flex gap-2">
               <button
                 className={[
