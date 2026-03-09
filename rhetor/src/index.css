@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  /* R-Suite design language: monochrome base, semantic color */
+  --color-bg: #fafaf8;
+  --color-surface: #f0f0ec;
+  --color-text-primary: rgba(26, 26, 26, 0.9);
+  --color-text-secondary: rgba(26, 26, 26, 0.6);
+  --color-border: rgba(26, 26, 26, 0.12);
+
+  /* Semantic colors */
+  --color-red-semantic: #c2453e;
+  --color-green-semantic: #3a7d44;
+  --color-amber-semantic: #b5860d;
+  --color-blue-accent: #3b6ec2;
+
+  /* Rhetor category colors */
+  --color-cat-logical: #6b7f99;
+  --color-cat-emotional: #c49a3c;
+  --color-cat-social: #8b6fad;
+  --color-cat-linguistic: #5a9e8f;
+
+  /* Severity opacity helpers (used inline) */
+  --opacity-benign: 0.15;
+  --opacity-moderate: 0.30;
+  --opacity-manipulative: 0.50;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Annotation highlight classes */
+.annotation-logical_structural { background-color: var(--color-cat-logical); }
+.annotation-emotional_psychological { background-color: var(--color-cat-emotional); }
+.annotation-social_authority { background-color: var(--color-cat-social); }
+.annotation-linguistic_rhetorical { background-color: var(--color-cat-linguistic); }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(26, 26, 26, 0.15);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(26, 26, 26, 0.25); }
+
+/* Shake animation for empty input */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.shake { animation: shake 0.3s ease-in-out; }

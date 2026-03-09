@@ -1,0 +1,17 @@
+{
+  "name": "flowthrough-engine",
+  "type": "module",
+  "description": "Computational argument evaluation engine for Flowthrough",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "flowthrough_engine_bg.wasm",
+    "flowthrough_engine.js",
+    "flowthrough_engine.d.ts"
+  ],
+  "main": "flowthrough_engine.js",
+  "types": "flowthrough_engine.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

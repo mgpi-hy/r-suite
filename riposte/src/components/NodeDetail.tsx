@@ -1,0 +1,164 @@
+import type { HierarchicalNode, NodeType } from '../engine/types'
+import { LD_NODE_TYPES, getNodeTypeLabel } from '../engine/types'
+
+interface NodeDetailProps {
+  node: HierarchicalNode | null
+  onUpdate: (update: Partial<HierarchicalNode>) => void
+}
+
+export function NodeDetail({ node, onUpdate }: NodeDetailProps) {
+  if (!node) {
+    return (
+      <div className="flex flex-col h-full">
+        <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border">
+          Node Detail
+        </div>
+        <div className="flex-1 flex items-center justify-center text-xs text-fg-dim">
+          Select a node to view details
+        </div>
+      </div>
+    )
+  }
+
+  const confidence = node.relation_confidence
+  const authority = node.relation_authority
+  const effectiveStrength = Math.min(confidence, authority)
+
+  const currentTypeStr = node.node_type
+    ? (typeof node.node_type === 'string' ? node.node_type : node.node_type.Custom)
+    : ''
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border">
+        Node Detail
+      </div>
+      <div className="flex-1 overflow-y-auto p-3 space-y-3 font-mono">
+        {/* Label */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Label
+          </label>
+          <input
+            type="text"
+            value={node.label}
+            onChange={(e) => onUpdate({ label: e.target.value })}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
+            placeholder="Node label"
+          />
+        </div>
+
+        {/* Type */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Type
+          </label>
+          <select
+            value={currentTypeStr}
+            onChange={(e) => {
+              const val = e.target.value
+              const nt: NodeType | null = val === '' ? null : (val as NodeType)
+              onUpdate({ node_type: nt })
+            }}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono cursor-pointer"
+          >
+            <option value="">-- untyped --</option>
+            {LD_NODE_TYPES.map(t => {
+              const key = typeof t === 'string' ? t : ''
+              return (
+                <option key={key} value={key}>
+                  {getNodeTypeLabel(t)}
+                </option>
+              )
+            })}
+          </select>
+        </div>
+
+        {/* Body */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Body
+          </label>
+          <textarea
+            value={node.body ?? ''}
+            onChange={(e) => onUpdate({ body: e.target.value || null })}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono resize-y min-h-[60px]"
+            rows={4}
+            placeholder="Argument body text..."
+          />
+        </div>
+
+        {/* Source */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Source
+          </label>
+          <input
+            type="text"
+            value={node.source ?? ''}
+            onChange={(e) => onUpdate({ source: e.target.value || null })}
+            className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
+            placeholder="Citation or source"
+          />
+        </div>
+
+        {/* Confidence */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Confidence: {confidence.toFixed(1)}
+          </label>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.1}
+            value={confidence}
+            onChange={(e) => onUpdate({ relation_confidence: parseFloat(e.target.value) })}
+            className="w-full accent-cyan"
+          />
+        </div>
+
+        {/* Authority */}
+        <div>
+          <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
+            Authority: {authority.toFixed(1)}
+          </label>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.1}
+            value={authority}
+            onChange={(e) => onUpdate({ relation_authority: parseFloat(e.target.value) })}
+            className="w-full accent-cyan"
+          />
+        </div>
+
+        {/* Effective Strength */}
+        <div className="border border-border p-2">
+          <span className="text-[10px] text-amber font-bold uppercase tracking-wider">
+            Effective Strength
+          </span>
+          <div className="text-sm text-fg-bright font-mono mt-1">
+            {effectiveStrength.toFixed(1)}
+          </div>
+          <div className="w-full bg-bg-secondary h-1 mt-1">
+            <div
+              className="h-1 transition-all"
+              style={{
+                width: `${effectiveStrength * 100}%`,
+                backgroundColor: effectiveStrength >= 0.7
+                  ? 'var(--color-cyan)'
+                  : effectiveStrength >= 0.4
+                    ? 'var(--color-amber)'
+                    : 'var(--color-blood)',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default NodeDetail
