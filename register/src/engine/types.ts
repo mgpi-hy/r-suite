@@ -1,7 +1,11 @@
-// Register Engine Types
-// Adaptive content tool type definitions
+// Register Engine Types v2
 
-export type ContentType = "reading_passage" | "word_problem";
+export type ContentType =
+  | "reading_passage"
+  | "word_problem"
+  | "science_text"
+  | "social_studies_text"
+  | "procedural_text";
 
 /** Grade level: K=0, 1-12 */
 export type GradeLevel = number;
@@ -35,6 +39,8 @@ export interface AdaptationRequest {
   audienceAge: number;
   skills: string[];
   teacherNotes?: string;
+  ellMode?: boolean;
+  widaLevel?: number; // 1-6
 }
 
 export interface AdaptationNote {
@@ -48,6 +54,12 @@ export interface AdaptationNote {
 export interface ReadabilityMetrics {
   estimated_original_grade_level: number;
   estimated_adapted_grade_level: number;
+  lexile_estimate_original?: number;
+  lexile_estimate_adapted?: number;
+  fp_level_original?: string;
+  fp_level_adapted?: string;
+  fk_score_original?: number;
+  fk_score_adapted?: number;
 }
 
 export interface AdaptationResponse {
@@ -55,4 +67,23 @@ export interface AdaptationResponse {
   adaptation_notes: AdaptationNote[];
   readability_metrics: ReadabilityMetrics;
   warnings: string[];
+}
+
+// Preset bundles
+export interface PresetBundle {
+  id: string;
+  label: string;
+  description: string;
+  skills: string[];
+  gradeDelta?: number; // negative = below current grade
+  ellMode?: boolean;
+  widaLevel?: number;
+}
+
+// History entry
+export interface HistoryEntry {
+  id: string;
+  timestamp: number;
+  request: AdaptationRequest;
+  response: AdaptationResponse;
 }
