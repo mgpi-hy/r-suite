@@ -1,7 +1,7 @@
 import { get, set, keys, del } from 'idb-keyval'
 import type {
   Case, CaseMetadata, HierarchicalNode, EngineResult, ParadigmPreset,
-  ArgumentNode, Relation, CaseDocument, Block,
+  ArgumentNode, Relation, CaseDocument, Block, GroupConstraint,
 } from './types'
 
 // ============================================================
@@ -107,12 +107,66 @@ export function buildFlatDocument(
     walkTree(root, null)
   }
 
+  // Auto-generate constraints based on domain structure
+  const constraints: GroupConstraint[] = []
+  for (const root of roots) {
+    generateConstraints(root, domain, constraints)
+  }
+
   return {
     id: caseId,
     title: '',
     domain,
     nodes,
     relations,
+    constraints: constraints.length > 0 ? constraints : undefined,
+  }
+}
+
+/**
+ * Auto-generate GroupConstraint objects based on domain conventions.
+ * Mock Trial: elements under a cause of action use AND (all must be proven).
+ * Policy: advantages under a plan use OR (any winning advantage suffices).
+ * Moot Court / Legal Brief: issues use AND (all must be addressed).
+ */
+function generateConstraints(
+  node: HierarchicalNode,
+  domain: string,
+  out: GroupConstraint[],
+): void {
+  const dt = node.metadata?.domain_type as string | undefined
+
+  // Mock Trial: cause of action -> AND over its element children
+  if (domain === 'mock_trial' && dt === 'mt_cause_of_action') {
+    const elementChildren = node.children.filter(
+      c => c.metadata?.domain_type === 'mt_element'
+    )
+    if (elementChildren.length > 1) {
+      out.push({ parent: node.id, mode: 'And', applies_to_roles: ['Structural'] })
+    }
+  }
+
+  // Policy: plan -> OR over advantage children
+  if (domain === 'policy' && dt === 'cx_plan') {
+    const advChildren = node.children.filter(
+      c => c.metadata?.domain_type === 'cx_advantage'
+    )
+    if (advChildren.length > 1) {
+      out.push({ parent: node.id, mode: 'Or', applies_to_roles: ['Structural'] })
+    }
+  }
+
+  // Moot Court / Legal Brief: AND over issues
+  if ((domain === 'moot_court' || domain === 'legal_brief') &&
+      (dt === 'mc_issue' || dt === 'lb_issue')) {
+    // IRAC issues use AND: all must be addressed
+    if (node.children.length > 1) {
+      out.push({ parent: node.id, mode: 'And' })
+    }
+  }
+
+  for (const child of node.children) {
+    generateConstraints(child, domain, out)
   }
 }
 

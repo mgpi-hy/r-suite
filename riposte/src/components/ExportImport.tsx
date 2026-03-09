@@ -1,4 +1,9 @@
 import { useState, useRef, useCallback } from 'react'
+import {
+  Document, Packer, Paragraph, TextRun,
+  HeadingLevel, AlignmentType,
+} from 'docx'
+import { saveAs } from 'file-saver'
 import type {
   Case,
   HierarchicalNode,
@@ -78,6 +83,65 @@ function download(content: string, filename: string, mimeType: string) {
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+function nodesToDocxParagraphs(nodes: HierarchicalNode[], depth: number = 0): Paragraph[] {
+  const paragraphs: Paragraph[] = []
+  for (const node of nodes) {
+    const heading = depth === 0 ? HeadingLevel.HEADING_2
+      : depth === 1 ? HeadingLevel.HEADING_3
+      : undefined
+
+    paragraphs.push(new Paragraph({
+      heading,
+      indent: heading ? undefined : { left: depth * 360 },
+      children: [
+        new TextRun({ text: `[${nodeTypeString(node.node_type)}] `, bold: true, size: 20 }),
+        new TextRun({ text: node.label, size: 22 }),
+      ],
+    }))
+
+    if (node.body) {
+      paragraphs.push(new Paragraph({
+        indent: { left: depth * 360 + 180 },
+        children: [new TextRun({ text: node.body, size: 20, color: '666666' })],
+      }))
+    }
+
+    if (node.source) {
+      paragraphs.push(new Paragraph({
+        indent: { left: depth * 360 + 180 },
+        children: [new TextRun({ text: `Source: ${node.source}`, italics: true, size: 18, color: '999999' })],
+      }))
+    }
+
+    paragraphs.push(...nodesToDocxParagraphs(node.children, depth + 1))
+  }
+  return paragraphs
+}
+
+async function exportToDocx(c: Case) {
+  const doc = new Document({
+    sections: [{
+      children: [
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          alignment: AlignmentType.LEFT,
+          children: [new TextRun({ text: c.meta.title, bold: true })],
+        }),
+        new Paragraph({
+          children: [
+            new TextRun({ text: `Domain: ${c.meta.domain} | Side: ${c.meta.side}`, size: 20, color: '666666' }),
+          ],
+        }),
+        new Paragraph({ children: [] }),
+        ...nodesToDocxParagraphs(c.nodes),
+      ],
+    }],
+  })
+
+  const blob = await Packer.toBlob(doc)
+  saveAs(blob, `${c.meta.title.replace(/[^a-zA-Z0-9_-]/g, '_')}.docx`)
 }
 
 export function ExportImport({ case: currentCase, onImport, isOpen, onClose }: ExportImportProps) {
@@ -241,6 +305,20 @@ export function ExportImport({ case: currentCase, onImport, isOpen, onClose }: E
                         {copied === 'md' ? 'copied' : 'copy'}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Word section */}
+                  <div className="border border-border p-3 space-y-2">
+                    <div className="text-amber text-[11px] font-bold uppercase tracking-wider">Word (.docx)</div>
+                    <p className="text-fg-dim text-xs">
+                      Formatted document with headings and indentation.
+                    </p>
+                    <button
+                      onClick={() => currentCase && exportToDocx(currentCase)}
+                      className="px-3 py-1 text-[11px] border border-border text-fg-dim hover:text-cyan hover:border-cyan cursor-pointer uppercase tracking-wider"
+                    >
+                      download .docx
+                    </button>
                   </div>
                 </>
               )}

@@ -249,14 +249,14 @@ export function SpeechPanel({
                   {/* Drop Detection */}
                   {dropped.length > 0 && (
                     <div className="mt-2 pt-2 border-t border-border">
-                      <div className="text-[10px] text-blood font-bold uppercase tracking-wider mb-1">
+                      <div className="text-[10px] text-cyan font-bold uppercase tracking-wider mb-1">
                         Dropped Arguments
                       </div>
                       <div className="space-y-px">
                         {dropped.map((node) => (
                           <div
                             key={node.id}
-                            className="flex items-baseline gap-1 text-[10px] font-mono text-blood/80"
+                            className="flex items-baseline gap-1 text-[10px] font-mono text-cyan/80"
                           >
                             <span style={{ color: getNodeTypeColor(node.node_type) }}>
                               {getNodeTypeLabel(node.node_type)}

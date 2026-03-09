@@ -135,11 +135,14 @@ function OutlinerRow({
   const isWeak = weakLinks.some(w => w.source_id === node.id || w.target_id === node.id)
   const isRemoved = isWhatIfActive && removedNodeIds.has(node.id)
 
-  const statusBorderColor = status === 'In'
-    ? 'border-l-cyan'
-    : status === 'Out'
-      ? 'border-l-blood'
-      : 'border-l-fg-dim'
+  const hasAttack = !!node.metadata?.attacks
+  const statusBorderColor = hasAttack
+    ? 'border-l-blood'
+    : status === 'In'
+      ? 'border-l-cyan'
+      : status === 'Out'
+        ? 'border-l-blood'
+        : 'border-l-fg-dim'
 
   return (
     <>
@@ -187,6 +190,12 @@ function OutlinerRow({
           placeholder="(untitled)"
           spellCheck={false}
         />
+
+        {hasAttack && !isWhatIfActive && (
+          <span className="text-[8px] text-blood/70 uppercase tracking-wider flex-shrink-0">
+            {node.metadata?.attack_type ?? 'atk'}
+          </span>
+        )}
 
         {isWhatIfActive && !isRemoved && (
           <button
