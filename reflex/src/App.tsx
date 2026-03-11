@@ -60,7 +60,7 @@ function App() {
       {/* Header */}
       <header className="border-b border-border px-4 py-2 flex items-center gap-4 shrink-0">
         <h1 className="text-amber text-sm font-bold tracking-[0.3em] uppercase shrink-0">
-          REFLEX
+          REFLEX <span className="text-fg-dim font-normal tracking-normal">// coors' seizure log</span>
         </h1>
         <nav className="flex gap-1">
           <button

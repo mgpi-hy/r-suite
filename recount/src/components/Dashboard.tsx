@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import Papa from 'papaparse';
 import {
   BarChart,
   Bar,
@@ -778,13 +779,76 @@ function ClaudeSection({ data }: { data: PlatformData }) {
 
 // ── Main Dashboard ─────────────────────────────────────────────────────────────
 
+function exportCsv(datasets: PlatformData[]): void {
+  const rows = datasets.flatMap((d) =>
+    d.points.map((p) => {
+      const base: Record<string, unknown> = {
+        platform: p.platform,
+        date: p.timestamp.toISOString().slice(0, 10),
+        time: p.timestamp.toISOString().slice(11, 19),
+        type: p.type,
+        content: (p.content ?? '').slice(0, 500),
+      };
+      // Platform-specific key stats
+      if (p.metadata) {
+        if (p.platform === 'spotify') {
+          base.artist = p.metadata.artist ?? '';
+          base.track = p.metadata.track ?? '';
+          base.album = p.metadata.album ?? '';
+          base.ms_played = p.metadata.msPlayed ?? '';
+        } else if (p.platform === 'twitter') {
+          base.favorites = p.metadata.favorites ?? '';
+          base.retweets = p.metadata.retweets ?? '';
+        } else if (p.platform === 'reddit') {
+          base.subreddit = p.metadata.subreddit ?? '';
+          base.score = p.metadata.score ?? '';
+          base.account = p.metadata.account ?? '';
+        } else if (p.platform === 'discord') {
+          base.channel = p.metadata.channel ?? '';
+        } else if (p.platform === 'chatgpt' || p.platform === 'claude') {
+          base.role = p.metadata.role ?? '';
+          base.conversation = p.metadata.conversationTitle ?? '';
+        }
+      }
+      return base;
+    })
+  );
+
+  const csv = Papa.unparse(rows);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `recount-export-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export default function Dashboard({ datasets }: DashboardProps) {
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  // Filter datasets by date range
+  const filteredDatasets = useMemo(() => {
+    if (!dateFrom && !dateTo) return datasets;
+    const from = dateFrom ? new Date(dateFrom + 'T00:00:00') : null;
+    const to = dateTo ? new Date(dateTo + 'T23:59:59') : null;
+    return datasets.map((d) => ({
+      ...d,
+      points: d.points.filter((p) => {
+        if (from && p.timestamp < from) return false;
+        if (to && p.timestamp > to) return false;
+        return true;
+      }),
+    })).filter((d) => d.points.length > 0);
+  }, [datasets, dateFrom, dateTo]);
+
   const allPoints = useMemo(
     () =>
-      datasets
+      filteredDatasets
         .flatMap((d) => d.points)
         .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime()),
-    [datasets]
+    [filteredDatasets]
   );
 
   const dayMap = useMemo(() => groupByDay(allPoints), [allPoints]);
@@ -811,19 +875,19 @@ export default function Dashboard({ datasets }: DashboardProps) {
   }, [allPoints]);
 
   const mostActivePlatform = useMemo(() => {
-    if (datasets.length === 0) return null;
-    return datasets.reduce((best, d) => (d.points.length > best.points.length ? d : best)).platform;
-  }, [datasets]);
+    if (filteredDatasets.length === 0) return null;
+    return filteredDatasets.reduce((best, d) => (d.points.length > best.points.length ? d : best)).platform;
+  }, [filteredDatasets]);
 
   // Platform-specific data lookups
-  const spotifyData = datasets.find((d) => d.platform === 'spotify');
-  const twitterData = datasets.find((d) => d.platform === 'twitter');
-  const redditData = datasets.find((d) => d.platform === 'reddit');
-  const discordData = datasets.find((d) => d.platform === 'discord');
-  const chatgptData = datasets.find((d) => d.platform === 'chatgpt');
-  const claudeData = datasets.find((d) => d.platform === 'claude');
+  const spotifyData = filteredDatasets.find((d) => d.platform === 'spotify');
+  const twitterData = filteredDatasets.find((d) => d.platform === 'twitter');
+  const redditData = filteredDatasets.find((d) => d.platform === 'reddit');
+  const discordData = filteredDatasets.find((d) => d.platform === 'discord');
+  const chatgptData = filteredDatasets.find((d) => d.platform === 'chatgpt');
+  const claudeData = filteredDatasets.find((d) => d.platform === 'claude');
 
-  if (datasets.length === 0) {
+  if (filteredDatasets.length === 0 && datasets.length === 0) {
     return (
       <div className="w-full h-full flex items-center justify-center">
         <div className="text-fg-dim text-xs uppercase tracking-widest">no data loaded</div>
@@ -833,8 +897,45 @@ export default function Dashboard({ datasets }: DashboardProps) {
 
   return (
     <div className="w-full max-w-6xl mx-auto overflow-y-auto h-full px-4 pb-12">
+      {/* ── Toolbar: export + date filter ── */}
+      <div className="flex items-center gap-4 pt-4 pb-2 flex-wrap">
+        <button
+          onClick={() => exportCsv(filteredDatasets)}
+          className="text-xs text-pine hover:text-pine-bright uppercase tracking-widest cursor-pointer border border-border px-3 py-1.5 bg-bg-secondary"
+        >
+          export csv
+        </button>
+        <div className="flex items-center gap-2 text-xs text-fg-dim">
+          <span className="uppercase tracking-widest">from</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="bg-bg-secondary border border-border text-fg text-xs px-2 py-1 font-mono"
+          />
+          <span className="uppercase tracking-widest">to</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="bg-bg-secondary border border-border text-fg text-xs px-2 py-1 font-mono"
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(''); setDateTo(''); }}
+              className="text-blood hover:text-blood/80 uppercase tracking-widest cursor-pointer ml-1"
+            >
+              reset
+            </button>
+          )}
+        </div>
+        {(dateFrom || dateTo) && filteredDatasets.length === 0 && datasets.length > 0 && (
+          <span className="text-blood text-xs uppercase tracking-widest">no data in range</span>
+        )}
+      </div>
+
       {/* ── Overview header ── */}
-      <div className="mb-8 pt-6">
+      <div className="mb-8 pt-2">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
           <div>
             <div className="text-amber text-xs font-bold uppercase tracking-widest mb-1">total data points</div>
@@ -865,13 +966,13 @@ export default function Dashboard({ datasets }: DashboardProps) {
           )}
         </div>
         <div className="text-fg-dim text-xs">
-          across {datasets.length} platform{datasets.length !== 1 ? 's' : ''}: {datasets.map((d) => d.platform).join(', ')}
+          across {filteredDatasets.length} platform{filteredDatasets.length !== 1 ? 's' : ''}: {filteredDatasets.map((d) => d.platform).join(', ')}
         </div>
       </div>
 
       {/* ── Platform cards ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-        {datasets.map((d) => (
+        {filteredDatasets.map((d) => (
           <PlatformCard key={d.platform} data={d} />
         ))}
       </div>

@@ -1,16 +1,72 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import type { Platform, PlatformData } from './parsers/index.ts';
 import { parseForPlatform } from './parsers/index.ts';
 import UploadZone from './components/UploadZone.tsx';
 import Dashboard from './components/Dashboard.tsx';
 import { TuiShell } from './components/TuiShell.tsx';
 
+const STORAGE_KEY = 'recount-datasets';
+
+function saveDatasets(datasets: PlatformData[]): void {
+  try {
+    const serializable = datasets.map((d) => ({
+      ...d,
+      points: d.points.map((p) => ({ ...p, timestamp: p.timestamp.toISOString() })),
+      stats: {
+        ...d.stats,
+        dateRange: {
+          start: d.stats.dateRange.start.toISOString(),
+          end: d.stats.dateRange.end.toISOString(),
+        },
+      },
+    }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+  } catch {
+    // storage full or unavailable, silently fail
+  }
+}
+
+function loadDatasets(): PlatformData[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
+    return parsed.map((d: Record<string, unknown>) => ({
+      ...d,
+      points: (d.points as Array<Record<string, unknown>>).map((p: Record<string, unknown>) => ({
+        ...p,
+        timestamp: new Date(p.timestamp as string),
+      })),
+      stats: {
+        ...(d.stats as Record<string, unknown>),
+        dateRange: {
+          start: new Date(((d.stats as Record<string, unknown>).dateRange as Record<string, string>).start),
+          end: new Date(((d.stats as Record<string, unknown>).dateRange as Record<string, string>).end),
+        },
+      },
+    })) as PlatformData[];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
-  const [datasets, setDatasets] = useState<PlatformData[]>([]);
+  const [datasets, setDatasets] = useState<PlatformData[]>(() => loadDatasets());
   const [error, setError] = useState<string | null>(null);
   const [loadingPlatform, setLoadingPlatform] = useState<string | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [showUpload, setShowUpload] = useState(true);
+
+  // Persist datasets to localStorage whenever they change
+  useEffect(() => {
+    saveDatasets(datasets);
+  }, [datasets]);
+
+  const handleClearData = useCallback(() => {
+    setDatasets([]);
+    localStorage.removeItem(STORAGE_KEY);
+    setShowUpload(true);
+  }, []);
 
   const mainPaneRef = useRef<HTMLElement>(null);
 
@@ -82,6 +138,14 @@ export default function App() {
               className="text-xs text-pine hover:text-pine-bright uppercase tracking-widest cursor-pointer"
             >
               {showUpload ? 'view dashboard' : '+ add platform'}
+            </button>
+          )}
+          {hasDashboard && (
+            <button
+              onClick={handleClearData}
+              className="text-xs text-blood hover:text-blood/80 uppercase tracking-widest cursor-pointer"
+            >
+              clear data
             </button>
           )}
           {hasDashboard && (

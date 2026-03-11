@@ -177,8 +177,11 @@ export function NodeDetail({ node, allNodes, domain = 'ld', onUpdate }: NodeDeta
           />
         </div>
 
-        {/* Impact Weights */}
-        <div>
+        {/* Impact Weights - only for Ultimate-role nodes */}
+        {(() => {
+          const domainNodeType = nodeTypes.find(t => t.id === currentTypeStr)
+          return domainNodeType?.role === 'Ultimate'
+        })() && (<div>
           <label className="text-[10px] text-amber font-bold uppercase tracking-wider block mb-1">
             Impact Weights
           </label>
@@ -234,7 +237,7 @@ export function NodeDetail({ node, allNodes, domain = 'ld', onUpdate }: NodeDeta
               )
             })}
           </div>
-        </div>
+        </div>)}
 
         {/* Attack Relation */}
         <div>
