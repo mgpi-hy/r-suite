@@ -7,6 +7,11 @@ specialists fire, in what order, with what tools.
 
 Poly's thalamus scored and selected midbrains.
 Rector's router scores and selects specialists.
+
+FAST PATH IS THE DEFAULT. The full pipeline (sensors + all specialists
++ integration tracks) is expensive. Most tasks should route through
+classifier -> executor -> integrator. The full pipeline activates
+only when complexity justifies the overhead.
 """
 
 import stall as stall_mod
@@ -41,6 +46,43 @@ MODE_CONFIGS = {
     },
 }
 
+# complexity signals that justify the full pipeline
+_COMPLEX_FEATURES = {"multi_file", "debugging", "iterative", "ambiguous"}
+
+
+def _compute_complexity(features, stall_state, workspace, memory_context):
+    """
+    Score task complexity 0.0-1.0. Higher = more pipeline stages warranted.
+
+    The fast path is the default. Complexity must earn the full pipeline.
+    """
+    score = 0.0
+
+    # feature-based complexity
+    complex_count = len(_COMPLEX_FEATURES & set(features))
+    score += complex_count * 0.2  # each complex feature adds 0.2
+
+    # stall state: if we're stalling, we need more pipeline
+    if stall_mod.is_stalled(stall_state):
+        score += 0.3
+
+    # workspace size: large projects need more careful routing
+    file_count = workspace.get("summary", "").count("\n")
+    if file_count > 50:
+        score += 0.1
+    if file_count > 200:
+        score += 0.1
+
+    # memory: if prior tasks on this project failed, be more careful
+    if memory_context and "failed" in memory_context.lower():
+        score += 0.1
+
+    # greenfield is actually simpler (no existing code to navigate)
+    if "greenfield" in features and complex_count == 0:
+        score -= 0.1
+
+    return max(0.0, min(1.0, score))
+
 
 def route(classification, workspace, stall_state, habit_data, memory_context):
     """
@@ -54,27 +96,71 @@ def route(classification, workspace, stall_state, habit_data, memory_context):
     - parallel: list of specialist names that can run in parallel
     - use_tracks: bool (whether to use integration tracks)
     - use_fast_path: bool (skip sensors and tracks for simple tasks)
+    - complexity: float (0.0-1.0)
     """
     mode = classification["mode"]
     features = classification["features"]
     config = MODE_CONFIGS[mode].copy()
 
-    # start with primary specialists
+    complexity = _compute_complexity(features, stall_state, workspace, memory_context)
+
+    # --- FAST PATH (complexity < 0.3) ---
+    # Most tasks land here. Classifier -> planner -> executor -> integrator.
+    # No sensors, no tracks, no support specialists.
+    if complexity < 0.3:
+        specialists = ["planner", "executor"]
+        tools = _assign_tools(specialists, config)
+        model_tier = {spec: "sonnet" for spec in specialists}
+        return {
+            "mode": mode,
+            "specialists": specialists,
+            "tools": tools,
+            "model_tier": model_tier,
+            "parallel": [],
+            "use_tracks": False,
+            "use_fast_path": True,
+            "quality_gate": config["quality_gate"],
+            "complexity": complexity,
+        }
+
+    # --- STANDARD PATH (0.3 <= complexity < 0.6) ---
+    # Primary specialists fire. Sensors active. No integration tracks.
+    if complexity < 0.6:
+        specialists = list(config["primary"])
+
+        # activate support based on features
+        if "debugging" in features:
+            _add_support(specialists, config, "debugger")
+        if "iterative" in features or "multi_file" in features:
+            _add_support(specialists, config, "synthesizer")
+
+        # habit biases
+        _apply_habits(specialists, config, habit_data, mode, features)
+
+        tools = _assign_tools(specialists, config)
+        model_tier = {spec: "sonnet" for spec in specialists}
+        parallel = _compute_parallel(specialists)
+
+        return {
+            "mode": mode,
+            "specialists": specialists,
+            "tools": tools,
+            "model_tier": model_tier,
+            "parallel": parallel,
+            "use_tracks": False,
+            "use_fast_path": False,
+            "quality_gate": config["quality_gate"],
+            "complexity": complexity,
+        }
+
+    # --- FULL PIPELINE (complexity >= 0.6) ---
+    # Everything fires: sensors, all specialists, integration tracks.
+    # This is the expensive path. Complexity earned it.
     specialists = list(config["primary"])
 
-    # activate support specialists based on features and stall state
-    if "debugging" in features or stall_mod.is_stalled(stall_state):
-        if "debugger" in config["support"] and "debugger" not in specialists:
-            specialists.append("debugger")
-
-    if "iterative" in features or "multi_file" in features:
-        if "synthesizer" in config["support"] and "synthesizer" not in specialists:
-            specialists.append("synthesizer")
-
-    # habit biases: boost specialists that worked before
-    bias = habits_mod.get_bias(habit_data, mode, features)
-    for spec, score in bias.items():
-        if score > 0.3 and spec in config["support"] and spec not in specialists:
+    # activate ALL support specialists
+    for spec in config["support"]:
+        if spec not in specialists:
             specialists.append(spec)
 
     # stall-driven adjustments
@@ -86,16 +172,46 @@ def route(classification, workspace, stall_state, habit_data, memory_context):
                     specialists.append(spec)
                     break
 
-    # model tier: default sonnet, escalate on stall
+    # habit biases
+    _apply_habits(specialists, config, habit_data, mode, features)
+
+    # model tier: default sonnet, escalate on severe stall
     model_tier = {spec: "sonnet" for spec in specialists}
     if stall_mod.is_stalled(stall_state) and stall_state.get("momentum", 0.5) < 0.2:
-        # escalate executor and planner to opus
         if "executor" in model_tier:
             model_tier["executor"] = "opus"
         if "planner" in model_tier:
             model_tier["planner"] = "opus"
 
-    # tools: executor gets mode-specific tools, others get read-only
+    tools = _assign_tools(specialists, config)
+    parallel = _compute_parallel(specialists)
+
+    return {
+        "mode": mode,
+        "specialists": specialists,
+        "tools": tools,
+        "model_tier": model_tier,
+        "parallel": parallel,
+        "use_tracks": True,
+        "use_fast_path": False,
+        "quality_gate": config["quality_gate"],
+        "complexity": complexity,
+    }
+
+
+def _add_support(specialists, config, name):
+    if name in config["support"] and name not in specialists:
+        specialists.append(name)
+
+
+def _apply_habits(specialists, config, habit_data, mode, features):
+    bias = habits_mod.get_bias(habit_data, mode, features)
+    for spec, score in bias.items():
+        if score > 0.3 and spec in config["support"] and spec not in specialists:
+            specialists.append(spec)
+
+
+def _assign_tools(specialists, config):
     read_only = ["Read", "Glob", "Grep"]
     tools = {}
     for spec in specialists:
@@ -106,33 +222,14 @@ def route(classification, workspace, stall_state, habit_data, memory_context):
         elif spec == "debugger":
             tools[spec] = read_only + ["Bash"]
         elif spec == "critic":
-            tools[spec] = read_only + ["Bash"]  # can run tests
+            tools[spec] = read_only + ["Bash"]
         else:
             tools[spec] = read_only
+    return tools
 
-    # parallelism: researcher can run alongside executor
+
+def _compute_parallel(specialists):
     parallel = []
     if "researcher" in specialists and "executor" in specialists:
         parallel = ["researcher"]
-
-    # fast path: skip sensors and tracks for simple, confident tasks
-    is_simple = (
-        len(features) <= 1
-        and "ambiguous" not in features
-        and not stall_mod.is_stalled(stall_state)
-        and stall_state.get("momentum", 0.5) > 0.6
-    )
-
-    use_tracks = not is_simple
-    use_fast_path = is_simple
-
-    return {
-        "mode": mode,
-        "specialists": specialists,
-        "tools": tools,
-        "model_tier": model_tier,
-        "parallel": parallel,
-        "use_tracks": use_tracks,
-        "use_fast_path": use_fast_path,
-        "quality_gate": config["quality_gate"],
-    }
+    return parallel

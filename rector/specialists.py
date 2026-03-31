@@ -44,6 +44,7 @@ SPECIALISTS = {
         },
         "max_tokens": 1000,
         "needs_tools": False,
+        "timeout_seconds": 60,
     },
     "executor": {
         "base_prompt": (
@@ -63,6 +64,7 @@ SPECIALISTS = {
         },
         "max_tokens": 8192,
         "needs_tools": True,
+        "timeout_seconds": 300,
     },
     "critic": {
         "base_prompt": (
@@ -82,6 +84,7 @@ SPECIALISTS = {
         },
         "max_tokens": 1000,
         "needs_tools": True,
+        "timeout_seconds": 120,
     },
     "researcher": {
         "base_prompt": (
@@ -99,6 +102,7 @@ SPECIALISTS = {
         },
         "max_tokens": 2000,
         "needs_tools": True,
+        "timeout_seconds": 120,
     },
     "debugger": {
         "base_prompt": (
@@ -117,6 +121,7 @@ SPECIALISTS = {
         },
         "max_tokens": 1000,
         "needs_tools": True,
+        "timeout_seconds": 120,
     },
     "synthesizer": {
         "base_prompt": (
@@ -134,8 +139,12 @@ SPECIALISTS = {
         },
         "max_tokens": 2000,
         "needs_tools": True,
+        "timeout_seconds": 120,
     },
 }
+
+# sensor timeout: sensors are haiku calls, should be fast
+SENSOR_TIMEOUT = 30
 
 
 def build_prompt(specialist_name, mode, workspace_summary, memory_context,
@@ -173,8 +182,13 @@ def fire(specialist_name, mode, task, workspace_summary, memory_context,
          tools=None, model="sonnet", plan="", prior_outputs="", sensor_tags=""):
     """
     Fire a specialist. Returns its output string.
+
+    Timeout is pulled from the specialist's config (timeout_seconds).
+    On timeout, the error propagates as a normal exception for the
+    caller to handle via SpecialistError.
     """
     spec = SPECIALISTS[specialist_name]
+    timeout = spec.get("timeout_seconds", 120)
     system = build_prompt(
         specialist_name, mode, workspace_summary, memory_context,
         plan=plan, prior_outputs=prior_outputs, sensor_tags=sensor_tags,
@@ -185,9 +199,11 @@ def fire(specialist_name, mode, task, workspace_summary, memory_context,
             model, system, task,
             tools=tools,
             max_tokens=spec["max_tokens"],
+            timeout=timeout,
         )
     else:
         return call(
             model, system, task,
             max_tokens=spec["max_tokens"],
+            timeout=timeout,
         )

@@ -88,11 +88,22 @@ Generative track's synthesis:
 Revised assessment in 1-3 paragraphs."""
 
 
+CROSSTALK_TENSION_THRESHOLD = 0.4
+
+
 def run_tracks(task, workspace_summary, specialist_outputs, sensor_tags):
     """
-    Run both integration tracks in parallel, then cross-talk.
+    Run both integration tracks in parallel, then conditionally cross-talk.
+
+    After initial passes, measure tension between the two assessments.
+    If tension < CROSSTALK_TENSION_THRESHOLD, skip crosstalk (saves 2 Sonnet calls).
+    If tension >= threshold, run one round of cross-talk as usual.
+
     Returns dict with generative and critical final assessments.
     """
+    import logging
+    log = logging.getLogger("rector.tracks")
+
     outputs_text = specialist_outputs if isinstance(specialist_outputs, str) else "\n\n".join(
         f"[{name}]\n{output}" for name, output in specialist_outputs.items()
     )
@@ -113,20 +124,35 @@ def run_tracks(task, workspace_summary, specialist_outputs, sensor_tags):
         gen_initial = gen_future.result()
         crit_initial = crit_future.result()
 
-    # cross-talk: parallel
-    gen_cross = GENERATIVE_CROSSTALK.format(own=gen_initial, other=crit_initial)
-    crit_cross = CRITICAL_CROSSTALK.format(own=crit_initial, other=gen_initial)
+    # measure tension on initial assessments to decide if crosstalk is needed
+    initial_tension = _measure_tension(gen_initial, crit_initial)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        gen_future = pool.submit(call, "sonnet", gen_cross, task, 800)
-        crit_future = pool.submit(call, "sonnet", crit_cross, task, 800)
-        gen_final = gen_future.result()
-        crit_final = crit_future.result()
+    if initial_tension >= CROSSTALK_TENSION_THRESHOLD:
+        # tracks disagree: run cross-talk round (2 more Sonnet calls)
+        log.info("Crosstalk triggered (tension=%.2f >= %.2f)", initial_tension, CROSSTALK_TENSION_THRESHOLD)
+
+        gen_cross = GENERATIVE_CROSSTALK.format(own=gen_initial, other=crit_initial)
+        crit_cross = CRITICAL_CROSSTALK.format(own=crit_initial, other=gen_initial)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            gen_future = pool.submit(call, "sonnet", gen_cross, task, 800)
+            crit_future = pool.submit(call, "sonnet", crit_cross, task, 800)
+            gen_final = gen_future.result()
+            crit_final = crit_future.result()
+
+        final_tension = _measure_tension(gen_final, crit_final)
+    else:
+        # tracks agree: skip crosstalk, pass initial assessments straight through
+        log.info("Crosstalk skipped (tension=%.2f < %.2f)", initial_tension, CROSSTALK_TENSION_THRESHOLD)
+        gen_final = gen_initial
+        crit_final = crit_initial
+        final_tension = initial_tension
 
     return {
         "generative": gen_final,
         "critical": crit_final,
-        "tension": _measure_tension(gen_final, crit_final),
+        "tension": final_tension,
+        "crosstalk": initial_tension >= CROSSTALK_TENSION_THRESHOLD,
     }
 
 

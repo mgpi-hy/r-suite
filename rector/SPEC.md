@@ -6,24 +6,39 @@ Latin *rector*: director, governor, the one who steers. Not the one who does the
 
 ## Lineage
 
-Fork of the Polycameralism architecture. Poly models a mind *being*; Rector models a mind *doing*. Same bones (cheap perception → selective routing → parallel processing → cross-talk → integration → escalation), different muscles. Poly's emotional layers become task-awareness layers. Poly's midbrains become functional specialists. Poly's hemispheres become generative/critical parallel tracks. Poly's metaself becomes a work-product integrator.
+Fork of the Polycameralism architecture. Poly models a mind *being*; Rector models a mind *doing*. Same bones (cheap perception, selective routing, parallel processing, cross-talk, integration, escalation), different muscles. Poly's emotional layers become task-awareness layers. Poly's midbrains become functional specialists. Poly's hemispheres become generative/critical parallel tracks. Poly's metaself becomes a work-product integrator.
 
-## The Neurological Argument
+## Theoretical Framing
 
-Four task modes. Four genuinely distinct neural circuits.
+Let's be honest about what Rector is and isn't. It's a multi-agent orchestrator that borrows from cognitive science where the borrowing is load-bearing, and uses engineering patterns where those fit better. The early versions of this document leaned too hard on neuroscience analogies. Some held up. Most didn't. Here's where we actually stand.
 
-- **Coding**: fronto-parietal network. NOT language circuits. Code comprehension recruits the same regions as formal logic and symbolic math (Ivanova et al., 2020). dlPFC handles planning/decomposition, ACC monitors errors, insula provides the gut-feeling bug detection, caudate handles procedural rule application.
-- **Writing**: DMN-Executive coupling. Unusual: these networks are normally antagonistic, but during creative cognition they cooperate (Beaty et al., 2015). Left IFG acts as internal editor; suppressing it increases originality. Cerebellum handles linguistic timing and rhythm. Generative drafting = DMN; revision = Executive + Salience network.
-- **Research**: hippocampal-PFC binding. Hippocampus binds disparate information into coherent representations. dlPFC maintains 2-3 competing hypotheses simultaneously (Koechlin). Right aSTG gamma burst for insight moments. Source monitoring = PFC gating hippocampal retrieval.
-- **Data analysis**: dual systems. Basal ganglia for implicit pattern learning (feedback-driven, statistical), PFC + anterior striatum for explicit rule-based categorization. These compete via Bayesian arbitration (Daw et al., 2005).
+### What's Real (Grounded Mappings)
 
-Three meta-systems coordinate across modes:
+**LC-NE exploit/explore for stall detection.** The locus coeruleus-norepinephrine system (Aston-Jones & Cohen 2005) has two modes: phasic (high signal-to-noise, stay focused on what's working) and tonic (low signal-to-noise, broaden the search space because what you're doing isn't working). This maps cleanly to Rector's stall detector. When metrics are trending positive, stay deep. When the same test has failed five times, stop repeating yourself and try something else. The phasic/tonic distinction isn't a metaphor here; it's the actual computational logic we implemented.
 
-1. **Salience network** (anterior insula + dACC): detects when to switch modes. Maps to Rector's Router.
-2. **LC-NE system** (locus coeruleus-norepinephrine): controls exploit/explore tradeoff. Phasic mode = stay deep in current approach. Tonic mode = current approach isn't working, broaden search. Maps to Rector's Stall Detector.
-3. **Frontoparietal executive network**: implements the active cognitive strategy. Maps to Rector's active Mode configuration.
+**DMN-Executive antagonism for integration tracks.** The default mode network and the executive control network are normally antagonistic, they suppress each other. But during creative cognition, they cooperate through controlled cross-talk (Beaty et al. 2018). Rector's generative and critical tracks are built on this: two processes with opposing orientations (build it up vs. tear it down) that exchange perspectives and produce better output than either would alone. The alternating activation pattern is real, and it's the reason integration tracks exist instead of a single evaluator.
 
-The brain doesn't run one general-purpose processor on different tasks. It runs different specialized networks coordinated by meta-systems. Rector does the same thing with models.
+**Four modes as distinct cognitive configurations.** Coding recruits fronto-parietal networks, not language circuits (Ivanova et al. 2020). Writing requires DMN-Executive coupling that's unusual in other tasks (Beaty et al. 2015). Research depends on hippocampal-PFC binding for integrating disparate sources (Koechlin). Data analysis uses dual systems, implicit pattern detection competing with explicit rule application (Daw et al. 2005). These are genuinely different neural configurations, not arbitrary categories. The four-mode decomposition isn't just organizational convenience; it reflects real differences in what cognitive work each task type demands.
+
+### What's Metaphor (Honest About the Gap)
+
+**Scanner is not a hippocampus.** The old spec called it that. Wrong. The hippocampus does relational binding across episodes, it's how you connect "I saw this bug before" with "it was in that dependency." The scanner does a one-shot filesystem read. It catalogs what's there right now. That's workspace perception, not memory consolidation. The *memory module* is closer to hippocampal function (binding prior session context to current task). Call the scanner what it is: a workspace perception module.
+
+**Sensors are not biological perception.** Biological sensory systems process raw, unstructured streams bottom-up. Rector's sensors receive pre-structured text and classify it top-down. They're cheap classifiers, a panel of Haiku calls that tag workspace state with useful labels. The "sensor" name is fine as shorthand, but don't confuse it with anything perceptual. These are tag-based pre-screening modules.
+
+**Habit tracker is a simplified basal ganglia, emphasis on simplified.** The basal ganglia analogy is partially valid: both systems learn stimulus-response associations from outcome feedback, and Rector now does temporal credit assignment on specialist activations. But actual procedural learning in the basal ganglia involves dopaminergic reward prediction errors, temporal difference learning across variable delays, and competition between multiple cortico-striatal loops. Rector's habit tracker is a JSON file that counts co-activations and success rates. It's doing utility learning, yes. It's doing it the way ACT-R does it (see below), not the way the striatum does it.
+
+### Better Theoretical Frames
+
+Three frameworks describe Rector more honestly than the original neural-circuit framing:
+
+**Minsky's Society of Mind.** Rector is a hierarchy of agents with selective activation. Minsky's "agencies" are collections of simpler agents that accomplish things none could do alone, coordinated by other agents that select and suppress them. That's Rector. The router is a Minskyan "manager" selecting which agencies to deploy. The stall detector is a "censor," a process that detects failure and forces a strategy change. K-lines (knowledge-lines that reactivate previously successful agent combinations) are basically what the habit tracker stores. If you want a single theoretical home for the architecture, this is it.
+
+**Global Workspace Theory (Baars/Dehaene).** The orchestrator's blackboard, the shared state that all layers read from and write to, is a global workspace. Sensor tags, specialist outputs, and track assessments all compete for influence over the final integration. GWT's key insight is that consciousness (or in our case, the final output) emerges from a competition for broadcast access to a shared workspace. This framing suggests real improvements we haven't built yet: broadcast/ignition dynamics, where a specialist's output doesn't just get passed along but gets amplified and broadcast to all other active processes when it crosses a relevance threshold.
+
+**ACT-R (Anderson).** The router/habits interaction is best described as production rules with utility learning. ACT-R's production system fires rules based on pattern matching against current state, and rule utilities are updated based on outcomes. That's exactly what the habit tracker does: "when task type is X and project type is Y, activate specialists A, B, C" is a production rule, and the success/failure tracking is utility learning. More honest about the mechanism than calling it basal ganglia.
+
+**Saga pattern (distributed systems).** The stall detector's retry/rollback behavior, try an approach, detect failure, compensate, try a different approach, is a saga. Not a neuroscience concept at all; it's a distributed systems pattern for managing long-running transactions without distributed locks. The stall detector manages a saga across specialist invocations, with compensating actions (force-activate unused specialists, escalate model tier, switch strategy) when a step fails repeatedly.
 
 ---
 
@@ -38,7 +53,7 @@ FREE LAYERS (no API calls):
   Memory             - prior work, project conventions, learned patterns
   Router             - integrates all signals, selects mode + specialists
 
-HAIKU LAYERS (cheap, always-on perception):
+HAIKU LAYERS (cheap classifiers, always-on):
   5 Sensors          - scope, errors, quality, dependencies, relevance
 
 SONNET LAYERS (selective activation):
@@ -60,7 +75,7 @@ No API calls. Pure computation. These run before any model is invoked.
 
 ### Workspace Scanner
 
-Poly's hippocampus retrieved memories from narrative history. Rector's scanner retrieves state from the filesystem.
+A workspace perception module. Reads the current state of the project and produces a compressed summary for downstream layers.
 
 - Scans project structure (file tree, git status, recent changes)
 - Identifies relevant files based on task description (keyword matching against filenames and recent git diffs)
@@ -72,27 +87,27 @@ Implementation: pure Python. `os.walk`, `git log`, `git diff`, file extension de
 
 ### Task Classifier
 
-Poly's basal ganglia classified input by topic (emotion, abstract, creative, technical). Rector classifies by work mode.
+Determines which cognitive configuration the task requires.
 
 **Primary classification** (one of four):
-- `code` — writing, debugging, or modifying code
-- `write` — producing prose, documentation, creative text
-- `research` — finding, evaluating, and synthesizing information
-- `analyze` — working with data, generating insights from structured information
+- `code`: writing, debugging, or modifying code
+- `write`: producing prose, documentation, creative text
+- `research`: finding, evaluating, and synthesizing information
+- `analyze`: working with data, generating insights from structured information
 
 **Secondary features** (additive):
-- `has_files` — task references specific files
-- `multi_file` — task spans multiple files
-- `greenfield` — creating something new vs modifying existing
-- `debugging` — fixing something broken
-- `iterative` — task requires multiple rounds of refinement
-- `ambiguous` — task needs clarification before execution
+- `has_files`: task references specific files
+- `multi_file`: task spans multiple files
+- `greenfield`: creating something new vs modifying existing
+- `debugging`: fixing something broken
+- `iterative`: task requires multiple rounds of refinement
+- `ambiguous`: task needs clarification before execution
 
-Implementation: Haiku call (10 tokens), same as Poly's feature extraction. Falls back to keyword heuristics if the call fails.
+Implementation: Haiku call (10 tokens). Falls back to keyword heuristics if the call fails.
 
 ### Stall Detector
 
-Poly's RAS regulated arousal; high arousal = more modules activated. Rector's stall detector regulates the exploit/explore tradeoff. This is the LC-NE system.
+The exploit/explore switch. This is where the LC-NE mapping is real, not metaphorical.
 
 **Phasic mode (exploit)**: current approach is working. Metrics trending positive. Stay deep.
 - Tests passing rate increasing
@@ -106,8 +121,8 @@ Poly's RAS regulated arousal; high arousal = more modules activated. Rector's st
 - No relevant sources found
 - Analysis code throwing errors repeatedly
 
-**Actions on tonic mode**:
-1. Force-activate specialists that haven't fired (Poly's anti-circling from proprioceptive feedback)
+**Compensating actions on tonic mode** (the saga pattern):
+1. Force-activate specialists that haven't fired
 2. Escalate to more capable model
 3. Switch strategy (different search terms, different implementation approach, different analytical angle)
 4. Surface the stall to the user with a concrete description of what's stuck
@@ -116,17 +131,18 @@ Implementation: no API calls. Tracks a rolling window of outcomes (test results,
 
 ### Habit Tracker
 
-Poly's basal ganglia tracked which midbrains co-activated for which input types. Rector tracks which specialist configurations work for which task types in this project.
+Production rules with utility learning (the ACT-R framing). Tracks which specialist configurations produce good outcomes for which task types in this project.
 
 - Records: task type + specialist activation pattern + outcome (success/failure/partial)
 - Over time, learns project-specific patterns: "in this codebase, the debugger should always fire with the researcher because errors tend to be in dependencies"
-- Biases future routing based on learned patterns
+- Biases future routing based on learned utilities
+- This is Minsky's K-lines: reactivating previously successful agent combinations
 
-Implementation: JSON persistence, same as Poly's `habits.json`. Statistical co-activation counts.
+Implementation: JSON persistence. Statistical co-activation counts with temporal credit assignment.
 
 ### Memory
 
-Poly's narrative memory made many processes believe they were one person. Rector's memory makes each session aware of prior sessions' work.
+The closest thing to hippocampal function in the system. Binds context from prior sessions to the current task, enabling recognition of recurring patterns and retrieval of project-specific knowledge.
 
 **Session State** (per-project, persisted):
 - Task history: what was attempted, what succeeded, what failed
@@ -144,13 +160,13 @@ Implementation: JSON files in a `.rector/` directory within the project. Session
 
 ### Router
 
-Poly's thalamus integrated amygdala + RAS + basal ganglia + hippocampus signals and selected which midbrains to fire. Rector's router does the same for specialists.
+The Minskyan manager. Integrates all free-layer signals and decides which agencies to deploy.
 
 Inputs:
 - Task classification (mode + features)
 - Workspace scan results (project type, relevant files, existing state)
 - Stall detector state (exploit/explore, momentum)
-- Habit biases (what worked before for similar tasks)
+- Habit utilities (what worked before for similar tasks)
 - Memory (prior session context)
 
 Outputs:
@@ -161,15 +177,13 @@ Outputs:
 - Whether to use parallel or sequential execution
 - Integration track configuration (generative/critical split)
 
-The router doesn't use an API call. It's a scoring function, same as Poly's thalamus, with keyword triggers, habit biases, feature-based gating, and complexity thresholds.
+The router doesn't use an API call. It's a scoring function: keyword triggers, habit biases, feature-based gating, and complexity thresholds. GWT framing: it controls broadcast access to the global workspace.
 
 ---
 
-## Sensors (Haiku, always-on)
+## Sensors (Haiku, Always-On)
 
-Poly's faculties were perception modules: linguistic, pattern, social, aesthetic, temporal, salience, proprioceptive. Seven always-on Haiku calls producing comma-separated tags.
-
-Rector's sensors perceive the workspace and task, not conversation. Five sensors, each a Haiku call (20 tokens max), firing every turn.
+Five cheap classifiers, each a Haiku call (20 tokens max), firing every turn. They tag workspace state for downstream consumption. Not perception in the biological sense; top-down categorization of already-structured information.
 
 ### Scope Sensor
 Detects task scope relative to what's been asked. Feature creep, under-specification, implicit requirements. Tags like: `contained`, `growing`, `under-specified`, `multi-step`, `needs-clarification`.
@@ -192,11 +206,9 @@ Is the current specialist output actually addressing the task? Drift detection. 
 
 ---
 
-## Specialists (Sonnet, selectively activated)
+## Specialists (Sonnet, Selectively Activated)
 
-Poly's midbrains were emotional/cognitive modes (reactive, analytical, associative, adversarial, appetitive, predictive, inhibitory, narrative). Eight Haiku calls producing sentence-fragment thoughts.
-
-Rector's specialists are functional agents. Six specialists, each a Sonnet call with mode-specific tools. They produce work artifacts (code, prose, search results, analysis), not thoughts.
+Six functional agents, each a Sonnet call with mode-specific tools. They produce work artifacts (code, prose, search results, analysis). In Minsky's terms, these are the agencies that do the actual work, selectively activated by the manager (router) based on task requirements and learned utilities.
 
 ### Planner
 
@@ -213,7 +225,7 @@ Inference: `temperature: 0.4, top_k: 80` (precise, structured)
 
 ### Executor
 
-Produces the primary artifact. This is the workhorse.
+Produces the primary artifact. The workhorse.
 
 - **Code mode**: writes code. Has tools: file read/write, bash execution, glob, grep
 - **Write mode**: writes prose. Has tools: file read/write, style guide reference
@@ -226,7 +238,7 @@ Inference: mode-dependent. Code: `temperature: 0.3`. Writing: `temperature: 0.7`
 
 ### Critic
 
-Evaluates executor output. Finds problems before they propagate.
+Evaluates executor output. The Minskyan censor: finds problems before they propagate.
 
 - **Code mode**: reviews for bugs, security issues, style violations, missing edge cases. Runs tests.
 - **Write mode**: checks voice consistency against style guide, coherence, factual claims, length
@@ -278,11 +290,9 @@ Inference: `temperature: 0.5`
 
 ---
 
-## Integration Tracks (Sonnet, parallel)
+## Integration Tracks (Sonnet, Parallel)
 
-Poly's hemispheres were left (logical) and right (intuitive), each a Sonnet instance that thought it was the whole self. After initial passes, they did cross-talk and synthesis.
-
-Rector's integration tracks are **Generative** and **Critical**. This maps to the brain's DMN-Executive coupling: two normally antagonistic networks that must cooperate for high-quality output.
+The DMN-Executive mapping is real here. Two normally antagonistic orientations forced into cooperation through structured cross-talk. This is the mechanism that makes the output better than a single pass.
 
 ### Generative Track
 
@@ -306,33 +316,28 @@ After initial passes, each track reacts to the other's assessment. The generativ
 
 ### Tension Detection
 
-Same mechanism as Poly's hemispheric tension measurement. Word-overlap and sentiment analysis between track outputs. High tension = the tracks fundamentally disagree about whether the output is good enough. This is the escalation signal.
+Word-overlap and sentiment analysis between track outputs. High tension = the tracks fundamentally disagree about whether the output is good enough. This is the escalation signal. In GWT terms: the workspace hasn't converged; broadcast is incoherent; the system needs a more capable integrator to resolve the conflict.
 
 ---
 
 ## Integrator (Sonnet or Opus)
 
-Poly's metaself spoke to the user as one unified person. Rector's integrator assembles the final work product.
-
-The integrator receives:
-- Both track outputs (presented as undifferentiated perspectives, same as Poly)
-- Sensor tags
-- The original task description
+Assembles the final work product. Receives both track outputs (presented as undifferentiated perspectives), sensor tags, and the original task description.
 
 It produces the actual output: the code diff, the written text, the research synthesis, the analytical report. It resolves tensions between tracks, applies final quality checks, and formats the output.
 
-**Escalation to Opus**: triggered by high track tension, high task complexity (from router), or stall detector in tonic mode after multiple cycles. Same scoring mechanism as Poly's `should_escalate_to_opus`.
+**Escalation to Opus**: triggered by high track tension, high task complexity (from router), or stall detector in tonic mode after multiple cycles.
 
 ---
 
 ## Mode Configurations
 
-The router selects a mode, which determines the default specialist activation pattern, tool assignments, and quality criteria. This is analogous to Poly's thalamus gating, but instead of routing midbrains to hemispheres, it configures the entire specialist layer.
+The router selects a mode, which determines the default specialist activation pattern, tool assignments, and quality criteria. In ACT-R terms, each mode is a goal buffer state that changes which production rules are eligible to fire.
 
 ### Code Mode
 
 ```
-Primary specialists:  planner → executor → critic
+Primary specialists:  planner -> executor -> critic
 Support specialists:  researcher (parallel), debugger (on error)
 Executor tools:       file read/write, bash, glob, grep
 Quality gate:         tests pass, no lint errors, code review clean
@@ -343,7 +348,7 @@ Critical track:       receives critic + debugger + error sensor
 ### Write Mode
 
 ```
-Primary specialists:  planner → executor → critic
+Primary specialists:  planner -> executor -> critic
 Support specialists:  researcher (parallel), synthesizer (if multi-section)
 Executor tools:       file read/write, style guide, reference docs
 Quality gate:         voice check, coherence, factual accuracy, length
@@ -354,7 +359,7 @@ Critical track:       receives critic + quality sensor
 ### Research Mode
 
 ```
-Primary specialists:  planner → researcher → synthesizer → critic
+Primary specialists:  planner -> researcher -> synthesizer -> critic
 Support specialists:  executor (for writing up findings)
 Researcher tools:     web search, web fetch, file read, DOI lookup
 Quality gate:         all citations verified, sources credible, synthesis coherent
@@ -365,7 +370,7 @@ Critical track:       receives critic (citation verification)
 ### Analysis Mode
 
 ```
-Primary specialists:  planner → researcher (data profiling) → executor → critic
+Primary specialists:  planner -> researcher (data profiling) -> executor -> critic
 Support specialists:  debugger (on error), synthesizer (for report)
 Executor tools:       file read/write, bash (sandboxed), data files
 Quality gate:         code runs clean, results reproducible, methodology sound
@@ -386,30 +391,30 @@ One turn through Rector:
 4. STALL CHECK           [free]     exploit or explore?
 5. HABIT BIAS            [free]     what worked before?
 6. ROUTE                 [free]     select mode config, specialist activation
-7. SENSORS               [haiku×5]  perceive workspace (parallel)
-8. SPECIALISTS           [sonnet×N] do the work (sequential or parallel per plan)
+7. SENSORS               [haiku*5]  tag workspace state (parallel)
+8. SPECIALISTS           [sonnet*N] do the work (sequential or parallel per plan)
    8a. Planner fires first
    8b. Primary specialists fire (may be parallel)
    8c. Support specialists fire if triggered
    8d. Critic fires last in specialist layer
-9. INTEGRATION TRACKS    [sonnet×2] generative + critical (parallel)
+9. INTEGRATION TRACKS    [sonnet*2] generative + critical (parallel)
    9a. Initial pass
    9b. Cross-talk (one round)
 10. INTEGRATOR           [sonnet/opus] assemble final output
-11. STATE SAVE           [free]     persist session state, update habits
+11. STATE SAVE           [free]     persist session state, update habit utilities
 ```
 
 Minimum cost (simple task): 1 Haiku (classify) + 5 Haiku (sensors) + 2 Sonnet (executor + critic) + 2 Sonnet (tracks) + 1 Sonnet (integrator) = 6 Haiku + 5 Sonnet.
 
-This is more expensive than a single Claude call but cheaper than Poly (which runs 7 Haiku faculties + N Haiku midbrains + 6 Sonnet hemisphere passes + 1 Sonnet/Opus metaself). The tradeoff: Rector's specialists do actual work with tool access, not just produce thoughts.
+More expensive than a single Claude call, cheaper than Poly (which runs 7 Haiku faculties + N Haiku midbrains + 6 Sonnet hemisphere passes + 1 Sonnet/Opus metaself). The tradeoff: Rector's specialists do actual work with tool access, not just produce thoughts.
 
-**Cost optimization**: for simple tasks (stall detector calm, task classifier confident, low complexity), the router can skip sensors and integration tracks entirely, running just classifier → planner → executor → integrator. This is the "fast path" and costs 1 Haiku + 3 Sonnet.
+**Cost optimization**: for simple tasks (stall detector calm, task classifier confident, low complexity), the router can skip sensors and integration tracks entirely, running just classifier, planner, executor, integrator. This is the "fast path" and costs 1 Haiku + 3 Sonnet.
 
 ---
 
 ## Client Architecture
 
-All calls through Claude Code CLI on Max subscription. No API/SDK, no per-token cost, no inference parameter tuning. Simpler than Poly's hybrid approach.
+All calls through Claude Code CLI on Max subscription. No API/SDK, no per-token cost, no inference parameter tuning.
 
 ```python
 # model routing, all via CLI
@@ -429,7 +434,7 @@ Tool access for specialists goes through subprocess calls to Claude Code CLI wit
 ```
 .rector/
   state.json          # task history, project conventions, known gotchas
-  habits.json         # specialist co-activation patterns
+  habits.json         # specialist co-activation patterns + utilities
   checkpoints/        # work-in-progress snapshots
   logs/               # turn-by-turn execution logs
 ```
@@ -461,11 +466,11 @@ Tool access for specialists goes through subprocess calls to Claude Code CLI wit
 
 ## What Rector Inherits From Poly
 
-- **Cheap perception before expensive action.** Sensors are Haiku. Specialists are Sonnet. Escalation to Opus is the last resort. This is Poly's core cost architecture.
-- **Selective activation.** Not every specialist fires every turn. The router gates activation based on task features, habits, and stall state. This is Poly's thalamus.
-- **Parallel processing with cross-talk.** Integration tracks run in parallel, then exchange perspectives. This is Poly's hemispheric architecture.
-- **Habit formation.** The system learns what works for this project. This is Poly's basal ganglia.
-- **Stall detection and anti-circling.** Poly's proprioceptive faculty detected when the system was repeating itself. Rector's stall detector does the same for task execution.
+- **Cheap perception before expensive action.** Sensors are Haiku. Specialists are Sonnet. Escalation to Opus is the last resort.
+- **Selective activation.** Not every specialist fires every turn. The router gates activation based on task features, habit utilities, and stall state.
+- **Parallel processing with cross-talk.** Integration tracks run in parallel, then exchange perspectives.
+- **Habit formation.** The system learns what works for this project.
+- **Stall detection and anti-circling.** Detects when the system is repeating itself and forces strategy changes.
 - **Dynamic model escalation.** When the cheap model isn't enough, escalate. The escalation threshold is learned, not fixed.
 
 ## What Rector Adds Beyond Poly
@@ -476,3 +481,46 @@ Tool access for specialists goes through subprocess calls to Claude Code CLI wit
 - **Work-product output.** Poly outputs conversation turns. Rector outputs code diffs, prose documents, research reports, and analytical results.
 - **Verification gates.** Between specialist outputs, mechanical verification (run tests, validate citations, check data types) catches errors before they propagate.
 - **Fast path.** Simple tasks skip the full pipeline. Poly runs the full architecture every turn regardless of complexity.
+
+---
+
+## Open Questions: Mode Granularity
+
+The four-mode decomposition (code, write, research, analyze) is grounded in distinct neural configurations. But "grounded in neuroscience" and "optimal for an orchestrator" are different claims. Some open questions for future work.
+
+### 1. Are four modes the right number?
+
+Maybe not. Two candidates for additional modes keep coming up:
+
+**Refactor mode** (distinct from code): Refactoring is not the same cognitive task as writing new code. New code is generative, forward-looking, tolerance for ambiguity. Refactoring is structural, conservative, requires holding the full existing system in working memory while making targeted changes. The risk profile is inverted: new code fails by not working, refactoring fails by breaking what already worked. A refactor mode could prioritize the critic and researcher (understand what exists) over the executor, and use a tighter quality gate (all existing tests must still pass, no behavioral changes).
+
+**Debug mode** (distinct from code): Currently, debugging is a secondary feature that activates the debugger specialist within code mode. But serious debugging sessions have a different rhythm than coding: they're hypothesis-driven, require systematic isolation of variables, and benefit from research-mode-style information gathering (reading docs, searching for similar issues). A standalone debug mode could configure specialists differently, researcher and debugger as primary, executor as support (for writing test cases to isolate the bug), critic for verifying the fix doesn't introduce regressions.
+
+Counter-argument: more modes means more routing complexity, more edge cases in classification, and more surface area for the classifier to get wrong. Four modes might be the sweet spot where classification is easy and configuration differences are large enough to matter.
+
+### 2. Do mode-specific configurations actually earn their keep?
+
+Honest answer: we don't know yet. The mode configurations determine specialist activation order, tool access, quality gates, and inference parameters (temperature, top_k). But it's possible that a single general configuration, fire all relevant specialists, give them all tools, use a moderate temperature, would perform just as well.
+
+The question is whether the constraints help. Lower temperature for code execution, higher for writing; critic-first for debugging, researcher-first for research. These feel right, but "feels right" isn't evidence. A general configuration has the advantage of simplicity: fewer things to get wrong, less routing logic, less maintenance.
+
+The honest test: run the same tasks with mode-specific configs and with a general config. If mode-specific doesn't win by a meaningful margin, drop the complexity.
+
+### 3. What evidence would tell us modes are working?
+
+The habit tracker already records task type, specialist activation pattern, and outcome. The data we need:
+
+- **Per-mode success rates**: do tasks classified as "code" succeed more often when run in code mode config vs. a general config? Same for write, research, analyze.
+- **Specialist activation patterns that emerge naturally**: if the habit tracker, given a general config, converges toward mode-specific patterns anyway, that's evidence the modes reflect real structure. If it converges toward a single pattern regardless of task type, the modes are noise.
+- **Misclassification cost**: how often does the classifier get the mode wrong, and how much does it hurt? If misclassified tasks fail at similar rates to correctly classified ones, the modes aren't doing anything. If misclassification is catastrophic, the modes are load-bearing.
+- **Temperature sensitivity**: does varying inference temperature by mode actually change output quality, or is it within the noise floor?
+
+### 4. More granular or less granular?
+
+**More (8-10 subtypes)**: code-new, code-refactor, code-debug, code-review, write-creative, write-technical, write-edit, research-academic, research-web, analyze-exploratory, analyze-confirmatory. Each could have a distinct specialist configuration. The risk is combinatorial explosion in routing logic and classifier confusion. You'd need a much better classifier (probably Sonnet-level, not Haiku) to distinguish code-refactor from code-debug reliably.
+
+**Less (2-3 macro-types)**: generative (code + write), evaluative (research + analyze), or even just "making things" vs. "understanding things." Simpler routing, fewer configuration parameters, but you lose the mode-specific optimizations that might matter.
+
+**Current best guess**: four is probably close to right. The two strongest candidates for expansion are refactor and debug, because they have genuinely different risk profiles and specialist activation needs. But don't expand until the habit tracker has enough data to show that the existing four modes are earning their keep. Adding modes to a system that can't prove its current modes help is premature optimization.
+
+The general principle: start with the fewest distinctions that capture real structural differences. Split when the data says the current categories are hiding meaningful variation. Merge when they aren't pulling their weight.

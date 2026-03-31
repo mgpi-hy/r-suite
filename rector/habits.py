@@ -11,35 +11,81 @@ procedural learning from co-activation patterns.
 import json
 import os
 
-HABITS_FILE = None  # set per-project
+DECAY_FACTOR = 0.95
 
 
 def init(project_dir):
-    """Initialize habits for a project."""
-    global HABITS_FILE
+    """Initialize habits for a project. Returns config dict."""
     rector_dir = os.path.join(project_dir, ".rector")
     os.makedirs(rector_dir, exist_ok=True)
-    HABITS_FILE = os.path.join(rector_dir, "habits.json")
+    return {"habits_file": os.path.join(rector_dir, "habits.json")}
 
 
-def load():
-    if HABITS_FILE is None or not os.path.exists(HABITS_FILE):
+def load(config):
+    habits_file = config["habits_file"]
+    if not os.path.exists(habits_file):
         return {"patterns": {}, "specialist_success": {}}
     try:
-        with open(HABITS_FILE, "r") as f:
+        with open(habits_file, "r") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError):
         return {"patterns": {}, "specialist_success": {}}
 
 
-def save(habits):
-    if HABITS_FILE is None:
-        return
-    with open(HABITS_FILE, "w") as f:
+def save(config, habits):
+    """Save habits to disk, applying decay to all existing counts first."""
+    # Apply decay so old patterns fade over time
+    for key, spec_entries in habits.get("patterns", {}).items():
+        for spec_key, entry in spec_entries.items():
+            entry["count"] *= DECAY_FACTOR
+            entry["success"] *= DECAY_FACTOR
+
+    for spec, entry in habits.get("specialist_success", {}).items():
+        entry["count"] *= DECAY_FACTOR
+        entry["success"] *= DECAY_FACTOR
+
+    habits_file = config["habits_file"]
+    with open(habits_file, "w") as f:
         json.dump(habits, f, indent=2)
 
 
-def record(habits, mode, features, specialists_used, success):
+def _compute_credits(specialists_used, success, specialist_order=None,
+                     critic_fixed_issue=False):
+    """
+    Compute weighted credits for each specialist.
+
+    Temporal credit assignment:
+    - Base credit: 1.0 on success, 0.5 on failure
+    - Late-firing bonus (success only): multiply by (1.0 + 0.1 * position_index)
+    - Critic bonus: extra 0.3 if critic flagged an issue that was fixed on retry
+
+    Returns dict of specialist_name -> credit_value.
+    """
+    base = 1.0 if success else 0.5
+    credits = {}
+
+    if specialist_order and success:
+        # Use the explicit ordering for positional bonuses
+        order_map = {name: idx for idx, name in enumerate(specialist_order)}
+        for spec in specialists_used:
+            idx = order_map.get(spec, 0)
+            credit = base * (1.0 + 0.1 * idx)
+            if spec == "critic" and critic_fixed_issue:
+                credit += 0.3
+            credits[spec] = credit
+    else:
+        # No ordering info or failure: flat credit
+        for spec in specialists_used:
+            credit = base
+            if success and spec == "critic" and critic_fixed_issue:
+                credit += 0.3
+            credits[spec] = credit
+
+    return credits
+
+
+def record(config, habits, mode, features, specialists_used, success,
+           specialist_order=None, critic_fixed_issue=False):
     """
     Record a task outcome for habit learning.
 
@@ -47,7 +93,12 @@ def record(habits, mode, features, specialists_used, success):
     features: list of feature strings
     specialists_used: list of specialist names that fired
     success: bool
+    specialist_order: optional list giving the order specialists fired in
+    critic_fixed_issue: bool, True if critic flagged an issue fixed on retry
     """
+    credits = _compute_credits(specialists_used, success, specialist_order,
+                               critic_fixed_issue)
+
     # track mode+features -> specialist success
     key = f"{mode}|{'|'.join(sorted(features))}" if features else mode
 
@@ -61,15 +112,16 @@ def record(habits, mode, features, specialists_used, success):
         entry["success"] += 1
     habits["patterns"][key][spec_key] = entry
 
-    # track per-specialist success rates
+    # track per-specialist success rates with weighted credits
     for spec in specialists_used:
         if spec not in habits["specialist_success"]:
             habits["specialist_success"][spec] = {"count": 0, "success": 0}
-        habits["specialist_success"][spec]["count"] += 1
+        credit = credits[spec]
+        habits["specialist_success"][spec]["count"] += credit
         if success:
-            habits["specialist_success"][spec]["success"] += 1
+            habits["specialist_success"][spec]["success"] += credit
 
-    save(habits)
+    save(config, habits)
     return habits
 
 

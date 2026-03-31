@@ -1,0 +1,241 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0a0a08;
+  --color-bg-secondary: #141412;
+  --color-text: #c8c8b8;
+  --color-dim: #666658;
+  --color-bright: #e8e8d8;
+  --color-border: #2a2a24;
+  --color-cyan: #5faaaa;
+  --color-amber: #c49a3c;
+  --color-blood: #c2453e;
+  --color-ice: #a0c4d0;
+  --color-rust: #b86b4a;
+  --color-green: #6a9f5b;
+
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  line-height: 1.5;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-cyan);
+  color: #0a0a08;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-dim);
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-cyan);
+  outline-offset: -1px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Theme: default (applied via CSS custom properties on :root) */
+:root,
+[data-theme="default"] {
+  --t-bg: #0a0a08;
+  --t-bg2: #141412;
+  --t-text: #c8c8b8;
+  --t-dim: #666658;
+  --t-bright: #e8e8d8;
+  --t-border: #2a2a24;
+  --t-cyan: #5faaaa;
+  --t-amber: #c49a3c;
+  --t-blood: #c2453e;
+  --t-ice: #a0c4d0;
+  --t-rust: #b86b4a;
+  --t-green: #6a9f5b;
+}
+
+[data-theme="gruvbox"] {
+  --t-bg: #1d2021;
+  --t-bg2: #282828;
+  --t-text: #ebdbb2;
+  --t-dim: #928374;
+  --t-bright: #fbf1c7;
+  --t-border: #3c3836;
+  --t-cyan: #8ec07c;
+  --t-amber: #fabd2f;
+  --t-blood: #fb4934;
+  --t-ice: #83a598;
+  --t-rust: #d65d0e;
+  --t-green: #b8bb26;
+}
+
+[data-theme="dracula"] {
+  --t-bg: #282a36;
+  --t-bg2: #21222c;
+  --t-text: #f8f8f2;
+  --t-dim: #6272a4;
+  --t-bright: #f8f8f2;
+  --t-border: #44475a;
+  --t-cyan: #8be9fd;
+  --t-amber: #f1fa8c;
+  --t-blood: #ff5555;
+  --t-ice: #bd93f9;
+  --t-rust: #ffb86c;
+  --t-green: #50fa7b;
+}
+
+[data-theme="bloodmoon"] {
+  --t-bg: #10080a;
+  --t-bg2: #1a0e12;
+  --t-text: #d4a8a8;
+  --t-dim: #6b3a3a;
+  --t-bright: #f0c8c8;
+  --t-border: #2e1a1a;
+  --t-cyan: #8a4f4f;
+  --t-amber: #c47a3c;
+  --t-blood: #e03030;
+  --t-ice: #b06868;
+  --t-rust: #a04020;
+  --t-green: #6a8a4a;
+}
+
+[data-theme="seraph"] {
+  --t-bg: #0a0810;
+  --t-bg2: #12101a;
+  --t-text: #b8b0d0;
+  --t-dim: #584f78;
+  --t-bright: #e0d8f0;
+  --t-border: #2a2440;
+  --t-cyan: #7aa0c8;
+  --t-amber: #c8a858;
+  --t-blood: #c04848;
+  --t-ice: #90a8d0;
+  --t-rust: #a06848;
+  --t-green: #68a070;
+}
+
+/* Pulse animation for running stages */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 1.5s ease-in-out infinite;
+}
+
+.animate-spin-slow {
+  animation: spin-slow 2s linear infinite;
+}
+
+/* Markdown rendering in result view */
+.rector-markdown {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--t-text);
+}
+.rector-markdown h1,
+.rector-markdown h2,
+.rector-markdown h3,
+.rector-markdown h4 {
+  color: var(--t-bright);
+  margin: 1em 0 0.5em;
+  font-weight: 600;
+}
+.rector-markdown h1 { font-size: 1.3em; }
+.rector-markdown h2 { font-size: 1.15em; }
+.rector-markdown h3 { font-size: 1.05em; }
+.rector-markdown p {
+  margin: 0.5em 0;
+}
+.rector-markdown ul,
+.rector-markdown ol {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+.rector-markdown li {
+  margin: 0.25em 0;
+}
+.rector-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background-color: var(--t-bg);
+  color: var(--t-cyan);
+  padding: 0.15em 0.4em;
+  border-radius: 3px;
+}
+.rector-markdown pre {
+  background-color: var(--t-bg);
+  border: 1px solid var(--t-border);
+  border-radius: 4px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+  margin: 0.75em 0;
+}
+.rector-markdown pre code {
+  background: none;
+  padding: 0;
+  color: var(--t-text);
+}
+.rector-markdown blockquote {
+  border-left: 3px solid var(--t-cyan);
+  margin: 0.75em 0;
+  padding: 0.25em 1em;
+  color: var(--t-dim);
+}
+.rector-markdown table {
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  width: 100%;
+}
+.rector-markdown th,
+.rector-markdown td {
+  border: 1px solid var(--t-border);
+  padding: 0.4em 0.75em;
+  text-align: left;
+  font-size: 0.9em;
+}
+.rector-markdown th {
+  background-color: var(--t-bg);
+  color: var(--t-bright);
+  font-weight: 600;
+}
+.rector-markdown a {
+  color: var(--t-cyan);
+  text-decoration: none;
+}
+.rector-markdown a:hover {
+  text-decoration: underline;
+}
+.rector-markdown hr {
+  border: none;
+  border-top: 1px solid var(--t-border);
+  margin: 1em 0;
+}
+.rector-markdown strong {
+  color: var(--t-bright);
+}

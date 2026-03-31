@@ -13,23 +13,20 @@ import os
 from datetime import datetime
 
 
-STATE_FILE = None
-CHECKPOINTS_DIR = None
-
-
 def init(project_dir):
-    """Initialize memory for a project."""
-    global STATE_FILE, CHECKPOINTS_DIR
+    """Initialize memory for a project. Returns config dict."""
     rector_dir = os.path.join(project_dir, ".rector")
     os.makedirs(rector_dir, exist_ok=True)
-    STATE_FILE = os.path.join(rector_dir, "state.json")
-    CHECKPOINTS_DIR = os.path.join(rector_dir, "checkpoints")
-    os.makedirs(CHECKPOINTS_DIR, exist_ok=True)
+    state_file = os.path.join(rector_dir, "state.json")
+    checkpoints_dir = os.path.join(rector_dir, "checkpoints")
+    os.makedirs(checkpoints_dir, exist_ok=True)
+    return {"state_file": state_file, "checkpoints_dir": checkpoints_dir}
 
 
-def load():
+def load(config):
     """Load project state."""
-    if STATE_FILE is None or not os.path.exists(STATE_FILE):
+    state_file = config["state_file"]
+    if not os.path.exists(state_file):
         return {
             "created": datetime.now().isoformat(),
             "task_history": [],
@@ -39,7 +36,7 @@ def load():
             "session_count": 0,
         }
     try:
-        with open(STATE_FILE, "r") as f:
+        with open(state_file, "r") as f:
             return json.load(f)
     except (json.JSONDecodeError, IOError):
         return {
@@ -52,10 +49,9 @@ def load():
         }
 
 
-def save(state):
-    if STATE_FILE is None:
-        return
-    with open(STATE_FILE, "w") as f:
+def save(config, state):
+    state_file = config["state_file"]
+    with open(state_file, "w") as f:
         json.dump(state, f, indent=2)
 
 
@@ -90,11 +86,10 @@ def add_gotcha(state, gotcha):
     return state
 
 
-def save_checkpoint(task_id, data):
+def save_checkpoint(config, task_id, data):
     """Save a checkpoint for multi-session work."""
-    if CHECKPOINTS_DIR is None:
-        return
-    path = os.path.join(CHECKPOINTS_DIR, f"{task_id}.json")
+    checkpoints_dir = config["checkpoints_dir"]
+    path = os.path.join(checkpoints_dir, f"{task_id}.json")
     with open(path, "w") as f:
         json.dump({
             "timestamp": datetime.now().isoformat(),
@@ -102,11 +97,10 @@ def save_checkpoint(task_id, data):
         }, f, indent=2)
 
 
-def load_checkpoint(task_id):
+def load_checkpoint(config, task_id):
     """Load a checkpoint."""
-    if CHECKPOINTS_DIR is None:
-        return None
-    path = os.path.join(CHECKPOINTS_DIR, f"{task_id}.json")
+    checkpoints_dir = config["checkpoints_dir"]
+    path = os.path.join(checkpoints_dir, f"{task_id}.json")
     if not os.path.exists(path):
         return None
     try:

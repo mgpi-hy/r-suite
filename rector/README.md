@@ -9,8 +9,12 @@ Latin *rector*: the one who steers. Forked from [Polycameralism](../mad_science/
 - **Claude Code CLI** (`claude`) on PATH
 - **Claude Max subscription** (all calls go through CLI, no API key needed)
 - **Python 3.10+**
+- For GUI: `pip install -r requirements.txt` (FastAPI, uvicorn, websockets)
+- For GUI frontend: Node.js 18+
 
 ## Usage
+
+### CLI
 
 ```bash
 # single task
@@ -22,6 +26,19 @@ python rector.py -i -d /path/to/project
 # debug mode (shows every layer firing)
 python rector.py "write unit tests for parser.py" -d . --debug
 ```
+
+### GUI
+
+```bash
+# install dependencies (once)
+pip install -r requirements.txt
+cd ui && npm install && npm run build && cd ..
+
+# launch (opens browser)
+python rector.py --gui -d /path/to/project
+```
+
+The GUI shows the pipeline in real time: stages lighting up as they fire, specialist cards appearing with their outputs, tension scores, escalation decisions. Everything the debug log shows, but visual.
 
 ### REPL commands
 
@@ -72,11 +89,46 @@ Full pipeline: 6 Haiku + 3-6 Sonnet + 0-1 Opus calls per task.
 
 Fast path (simple tasks): 1 Haiku + 3 Sonnet. The router skips sensors and integration tracks when the task doesn't need them.
 
+## Multi-Agent Orchestration
+
+One orchestrator manages multiple concurrent pipeline instances. You never need more than one orchestrator; it manages a thread pool of parallel pipelines.
+
+```
+┌──────────────────────────────┐
+│     ORCHESTRATOR (one)       │
+│                              │
+│  ┌────────┐ ┌────────┐      │
+│  │pipeline│ │pipeline│ ...   │
+│  │  #1    │ │  #2    │       │
+│  └────────┘ └────────┘       │
+└──────────────────────────────┘
+```
+
+Agents are registered with the orchestrator. Tasks are organized as a DAG with dependencies. The orchestrator walks the graph, spawning pipelines as dependencies resolve:
+
+```python
+from orchestrator import Orchestrator, TaskGraph
+
+orch = Orchestrator(project_dir="/path/to/project")
+orch.register("researcher", agent_type="rector")
+orch.register("coder", agent_type="rector")
+
+graph = TaskGraph()
+graph.add("research", agent="researcher", task="Find auth best practices")
+graph.add("implement", agent="coder", task="Build auth module", depends_on=["research"])
+
+results = orch.execute(graph)
+```
+
+Three agent types: `rector` (full pipeline), `cli` (raw Claude call), `function` (Python callable).
+
 ## Files
 
 | File | Layer | What it does |
 |------|-------|-------------|
 | `rector.py` | Engine | Wires the full pipeline, CLI entry point |
+| `server.py` | GUI | FastAPI + WebSocket, serves frontend |
+| `orchestrator.py` | Multi-agent | Task graph execution, agent pool |
 | `client.py` | Infra | All Claude CLI subprocess calls |
 | `scanner.py` | Free | Workspace state: file tree, git, project type |
 | `classifier.py` | Free/Haiku | Task mode + feature classification |
@@ -88,6 +140,7 @@ Fast path (simple tasks): 1 Haiku + 3 Sonnet. The router skips sensors and integ
 | `specialists.py` | Sonnet | 6 functional specialists with tools |
 | `tracks.py` | Sonnet | Generative + critical integration tracks |
 | `integrator.py` | Sonnet/Opus | Final assembly, escalation logic |
+| `ui/` | Frontend | React dashboard for pipeline visualization |
 
 ## State
 
