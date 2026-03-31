@@ -1,73 +1,44 @@
-# React + TypeScript + Vite
+# Resound
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Paste a poem. Get its skeleton back.
 
-Currently, two official plugins are available:
+Resound is a prosody analyzer: it reads a poem and tells you the stress pattern of every line, the meter, the rhyme scheme, the form, and the sound devices. ARPAbet phoneme data from the CMU Pronouncing Dictionary (100K+ entries) does the heavy lifting. No API calls, no backend, no internet required. The dictionary loads at runtime; everything else runs in the browser.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Part of the [R-Suite](../) monorepo.
 
-## React Compiler
+## What it does
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**Scansion.** Every syllable gets marked stressed (`/`) or unstressed (`u`) using ARPAbet stress values from the CMU dict. Lines render as metrical skeletons.
 
-## Expanding the ESLint configuration
+**Meter detection.** Foot pattern analysis across the full classical inventory, iambic through spondaic, monometer through octameter, with valid substitution support and a pentameter-frequency bonus baked in.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+**Form identification.** Sonnet, villanelle, sestina, pantoum, ghazal, haiku, limerick, blank verse, free verse. Detection runs on line count, rhyme scheme, syllabics, and refrain structure.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+**Rhyme scheme.** Standard letter notation. End rhymes only; it does not try to call slant rhyme.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+**Sound devices.** Alliteration, assonance, consonance, flagged by line.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+**Line-level analysis.** Syllable counts, enjambment, caesura, masculine/feminine/triple endings.
+
+## Setup
+
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+That's it. No environment variables, no API keys, no config.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Interface
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Keyboard-first. `:` opens the CLI, `?` opens help, `t` cycles themes, `Tab` cycles panes, `j`/`k` scroll. Preloaded examples include Shakespeare's Sonnet 18, Poe's "The Raven," a haiku, and a limerick, if you want to see what the output looks like before you paste anything.
+
+## Stack
+
+React 19, TypeScript, Vite 7, Tailwind CSS v4. The prosody engine is a ~1,100-line TypeScript port of a Python analyzer. Total codebase is ~3.4K lines.
+
+## Caveats
+
+The CMU dict covers 100K+ words but it does not cover everything. Proper nouns, neologisms, and non-English words will fall back to a heuristic stress model, which is less accurate. The meter detector makes probabilistic calls; it will be wrong on heavily substituted or deliberately irregular verse, which is fine, because so are humans.
+
+Resound tells you what the poem is doing structurally. Whether that structure is working is your problem.

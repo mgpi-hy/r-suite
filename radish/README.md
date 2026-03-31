@@ -1,73 +1,38 @@
-# React + TypeScript + Vite
+# Radish
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Etymology visualizer and morpheme puzzle game. Part of the [R-Suite](../) monorepo.
 
-Currently, two official plugins are available:
+## What it does
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Search a word. Radish pulls its etymology from Wiktionary, traces the lineage back through language families (Latin, Greek, Old English, Proto-Germanic, PIE, and further), and renders the result as a force-directed graph. Nodes are color-coded by language family, 50+ families total. Click a node to see ancestor chains, cognates, and morpheme breakdown.
 
-## React Compiler
+Also ships Root Forge: a morpheme puzzle game where you combine morphemes to build words. 100+ puzzles, 20-puzzle campaign. Claude API handles morpheme analysis.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Etymology lookup works without an API key. Root Forge needs one.
 
-## Expanding the ESLint configuration
+## Setup
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Add a `.env` file:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+VITE_ANTHROPIC_API_KEY=your_key_here
+```
+
+The key is only needed for Root Forge. Etymology graph works without it.
+
+## Features
+
+- Force-directed etymology graph with 50+ language family colors
+- Ancestor chains, cognates, and morpheme breakdown per node
+- Root Forge: 100+ morpheme puzzles, 20-puzzle campaign
+- Theme picker
+- Keyboard shortcuts: `1`/`2` to switch views, `:` for CLI, `?` for help
+
+## Stack
+
+React 19, TypeScript, Vite 7, Tailwind CSS v4, D3.js (graph), Wiktionary API (etymology data), Claude API (morpheme analysis). ~5K lines, client-side except API calls.

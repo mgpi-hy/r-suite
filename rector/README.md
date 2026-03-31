@@ -1,157 +1,79 @@
 # Rector
 
-Multi-agent task orchestrator. Takes a task, routes it through specialized Claude instances, produces a work product. Not a chatbot; a pipeline.
+> *rector (n.): Latin, the one who steers*
 
-Latin *rector*: the one who steers. Forked from [Polycameralism](../mad_science/polycameralism/), which models a mind *being*. Rector models a mind *doing*.
+Multi-agent task orchestrator. You give it a task and a project directory. It routes the work through a tiered pipeline of specialized Claude instances, integrates the outputs, and delivers a work product. It is not a chatbot. It does not converse. It steers.
 
-## Requirements
+Part of the [R-Suite](../) monorepo.
 
-- **Claude Code CLI** (`claude`) on PATH
-- **Claude Max subscription** (all calls go through CLI, no API key needed)
-- **Python 3.10+**
-- For GUI: `pip install -r requirements.txt` (FastAPI, uvicorn, websockets)
-- For GUI frontend: Node.js 18+
+## How it works
 
-## Usage
+Most LLM tooling is a wrapper around a single model call. Rector is a pipeline. When you hand it a task, it first characterizes the workspace for free (no API calls), classifies what kind of work is needed, pulls in session history, and runs an exploit/explore check to make sure it isn't spinning in circles. Then it fans out to five cheap parallel sensors, activates whatever specialists the task requires, runs those specialists on two antagonistic tracks (generative and critical, with deliberate cross-talk between them), and assembles the result. Opus comes in only when the tracks genuinely disagree or the complexity score clears 0.6.
 
-### CLI
-
-```bash
-# single task
-python rector.py "refactor the auth module to use dependency injection" -d /path/to/project
-
-# interactive REPL
-python rector.py -i -d /path/to/project
-
-# debug mode (shows every layer firing)
-python rector.py "write unit tests for parser.py" -d . --debug
-```
-
-### GUI
-
-```bash
-# install dependencies (once)
-pip install -r requirements.txt
-cd ui && npm install && npm run build && cd ..
-
-# launch (opens browser)
-python rector.py --gui -d /path/to/project
-```
-
-The GUI shows the pipeline in real time: stages lighting up as they fire, specialist cards appearing with their outputs, tension scores, escalation decisions. Everything the debug log shows, but visual.
-
-### REPL commands
-
-| Command | What it does |
-|---------|-------------|
-| `debug` | Toggle debug output |
-| `scan`  | Print workspace state |
-| `stats` | Show API usage stats |
-| `quit`  | Exit |
+The three-tier cost structure is the point. Most tasks never touch Sonnet. Complex tasks escalate only when they have to.
 
 ## Architecture
 
-```
-FREE LAYERS (no API calls)
-  Scanner       file tree, git status, project type detection
-  Classifier    code / write / research / analyze
-  Stall         exploit/explore tradeoff, anti-circling
-  Habits        learned specialist patterns per project
-  Memory        prior session state, conventions, gotchas
-  Router        integrates all signals, selects specialists
+### Free layers (no API calls)
 
-HAIKU (cheap, parallel)
-  5 Sensors     scope, errors, quality, dependencies, relevance
+| Component | Job |
+|---|---|
+| **Scanner** | Workspace state: file tree, git status, project type detection |
+| **Classifier** | Task mode assignment (code / write / research / analyze) |
+| **Memory** | Prior session state, project conventions, learned patterns |
+| **Stall Detector** | LC-NE exploit/explore model; fires when the pipeline starts circling |
+| **Habits** | Per-project specialist patterns accumulated across sessions |
+| **Router** | Integrates all signals, selects and configures specialists |
 
-SONNET (selective)
-  6 Specialists planner, executor, critic, researcher, debugger, synthesizer
+The LC-NE model in the Stall Detector is not a metaphor for "checks if it's stuck." It is a computational model of the locus coeruleus-norepinephrine system's role in balancing exploitation of known-good strategies against exploration of new ones, ported to task-pipeline dynamics. The neuroscience is load-bearing.
 
-INTEGRATION (Sonnet, parallel)
-  2 Tracks      generative + critical, with cross-talk
-  1 Integrator  assembles final output
+### Haiku layer (cheap, parallel)
 
-OPUS (on-demand)
-  Integrator escalates when tracks disagree or complexity is high
-```
+Five sensors run simultaneously before specialist activation: Scope, Error, Quality, Dependency, Relevance. The Router reads their outputs before committing to a specialist configuration.
 
-### Four modes
+### Sonnet layer (selective activation)
 
-Each mode activates a different specialist configuration, because the brain doesn't run one general-purpose processor on different tasks either.
+**Specialists (6):** Planner, Executor, Critic, Researcher, Debugger, Synthesizer
 
-- **code**: planner → executor → critic, with researcher parallel and debugger on error
-- **write**: planner → executor → critic, with researcher parallel and synthesizer for multi-section work
-- **research**: planner → researcher → synthesizer → critic
-- **analyze**: planner → researcher → executor → critic, with debugger on error
+**Track structure:** Two antagonistic tracks with deliberate cross-talk:
 
-### Cost
+- **Generative track** (DMN-homologous): produces, expands, proposes
+- **Critical track** (Executive-homologous): evaluates, constrains, identifies failure modes
 
-Full pipeline: 6 Haiku + 3-6 Sonnet + 0-1 Opus calls per task.
+The DMN-Executive antagonism mirrors human creative-analytical work, where the two networks are anticorrelated at rest and require active coupling for integrated output. Tasks that need only one track get only one track.
 
-Fast path (simple tasks): 1 Haiku + 3 Sonnet. The router skips sensors and integration tracks when the task doesn't need them.
+**Integrator:** Assembles track outputs, runs escalation logic, produces final work product.
 
-## Multi-Agent Orchestration
+### Opus layer (on-demand)
 
-One orchestrator manages multiple concurrent pipeline instances. You never need more than one orchestrator; it manages a thread pool of parallel pipelines.
+Escalation triggers: track disagreement above threshold, or task complexity score > 0.6. Not called otherwise.
 
-```
-┌──────────────────────────────┐
-│     ORCHESTRATOR (one)       │
-│                              │
-│  ┌────────┐ ┌────────┐      │
-│  │pipeline│ │pipeline│ ...   │
-│  │  #1    │ │  #2    │       │
-│  └────────┘ └────────┘       │
-└──────────────────────────────┘
-```
+### Theoretical grounding
 
-Agents are registered with the orchestrator. Tasks are organized as a DAG with dependencies. The orchestrator walks the graph, spawning pipelines as dependencies resolve:
+Minsky's Society of Mind (specialist agents with limited scope, emergent capability from composition), Global Workspace Theory (the Integrator as global workspace), ACT-R (Memory and Habits model declarative and procedural memory separately), Saga pattern (each specialist step is independently compensable). See `SPEC.md` for the full treatment.
 
-```python
-from orchestrator import Orchestrator, TaskGraph
+## Requirements
 
-orch = Orchestrator(project_dir="/path/to/project")
-orch.register("researcher", agent_type="rector")
-orch.register("coder", agent_type="rector")
+- Python 3.10+
+- Claude Code CLI on a Max subscription (no API keys needed; Rector calls Claude through the CLI)
+- FastAPI + uvicorn (optional, for the web GUI)
 
-graph = TaskGraph()
-graph.add("research", agent="researcher", task="Find auth best practices")
-graph.add("implement", agent="coder", task="Build auth module", depends_on=["research"])
+~4,000 lines of Python.
 
-results = orch.execute(graph)
+## Usage
+
+```bash
+# Run a task against a project directory
+python rector.py "task description" -d /path/to/project
+
+# Interactive REPL mode
+python rector.py -i -d .
+
+# Web GUI (FastAPI + WebSocket)
+python rector.py --gui -d .
+
+# Debug mode (full pipeline trace)
+python rector.py "task" -d . --debug
 ```
 
-Three agent types: `rector` (full pipeline), `cli` (raw Claude call), `function` (Python callable).
-
-## Files
-
-| File | Layer | What it does |
-|------|-------|-------------|
-| `rector.py` | Engine | Wires the full pipeline, CLI entry point |
-| `server.py` | GUI | FastAPI + WebSocket, serves frontend |
-| `orchestrator.py` | Multi-agent | Task graph execution, agent pool |
-| `client.py` | Infra | All Claude CLI subprocess calls |
-| `scanner.py` | Free | Workspace state: file tree, git, project type |
-| `classifier.py` | Free/Haiku | Task mode + feature classification |
-| `stall.py` | Free | Exploit/explore, momentum tracking |
-| `habits.py` | Free | Specialist pattern learning, JSON persistence |
-| `memory.py` | Free | Per-project state across sessions |
-| `router.py` | Free | Mode config, specialist selection, tool assignment |
-| `sensors.py` | Haiku | 5 parallel perception sensors |
-| `specialists.py` | Sonnet | 6 functional specialists with tools |
-| `tracks.py` | Sonnet | Generative + critical integration tracks |
-| `integrator.py` | Sonnet/Opus | Final assembly, escalation logic |
-| `ui/` | Frontend | React dashboard for pipeline visualization |
-
-## State
-
-Rector persists per-project state in `.rector/` inside the target project directory:
-
-```
-.rector/
-  state.json    task history, conventions, gotchas
-  habits.json   specialist co-activation patterns
-```
-
-## See also
-
-- `SPEC.md` in this directory for the full design document, including the neurological argument for the architecture
+State persists per project in `.rector/state.json` and `.rector/habits.json`. The Habits file grows as Rector learns specialist patterns specific to the project; it is the closest thing to a project-level memory that survives between sessions.

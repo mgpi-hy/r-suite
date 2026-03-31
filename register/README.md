@@ -1,102 +1,55 @@
 # Register
 
-Adaptive content engine for teachers. Paste a text, set target grade level and audience age, select up to 3 skills, and Register rewrites it using Claude while preserving meaning, developmental appropriateness, and instructional alignment.
-
-Built for special education, ELL, and intervention contexts where grade level and cognitive maturity diverge.
+Adaptive content engine for teachers. Part of the [R-Suite](../) monorepo.
 
 ## What it does
 
-- **Grade/age decoupling:** A 15-year-old reading at grade 3 gets age-appropriate content at a 3rd-grade reading level. Not a "baby" version of the text.
-- **Skill-targeted adaptation:** 14 ELA skills (decoding through critical analysis) and 6 math skills (number sense through data reasoning). Max 3 per adaptation to manage cognitive load.
-- **Readability mappings:** Input and output graded across four frameworks: Grade Level, Lexile, Fountas & Pinnell, and Flesch-Kincaid.
-- **ELL/WIDA support:** Toggle ELL mode with WIDA levels 1-6. Adds BICS/CALP awareness, academic vocabulary scaffolding, cognate flagging, and level-appropriate linguistic constraints.
-- **Preset bundles:** IEP Intervention, ELL Scaffolding, Below-Grade, Grade-Level Review. Starting points that teachers can modify.
-- **5 content types:** Reading Passage, Word Problem, Science, Social Studies, Procedural. Each has domain-specific preservation rules.
-- **Adaptation history:** Last 100 adaptations stored locally (IndexedDB). Click to reload any previous adaptation.
-- **Export:** Copy text, download as .txt (with metadata header), or download as .docx (formatted Word document with original vs. adapted, annotations, and readability metrics).
+You paste text, set a target reading level and the actual age of your students, pick up to 3 skills, and Register rewrites the content using Claude. The output preserves meaning while adjusting readability, vocabulary, sentence structure, and scaffolding to match where your students actually are.
 
-## Architecture
+The key architectural decision: grade level and age are separate inputs. A 17-year-old reading at a 3rd grade level is not a 3rd grader. The prompt treats them differently. That distinction is load-bearing; collapsing it produces content that is either condescending or inaccessible.
 
-```
-register/
-  src/               React + TypeScript + Vite + Tailwind v4
-    engine/           Prompt construction, types, taxonomy, validation, presets
-    components/       NavBar, AdaptView, ResultPanel, HistoryView, SettingsView, SkillChip, etc.
-    lib/              IndexedDB history wrapper, export utilities
-  server/             Python FastAPI backend (~60 lines)
-    server.py         POST /api/adapt, GET /api/status
-    client.py         Dual-route: Claude CLI (Max billing) or Anthropic SDK (API key)
-```
+Built for special education, ELL, and intervention contexts, where the gap between chronological age and reading level is the whole problem.
 
-**Dual billing model:** If you have a Claude Max subscription with the `claude` CLI installed, adaptations route through CLI at no per-token cost. Otherwise, enter an API key in Settings and it routes through the Anthropic SDK.
+## Skills
+
+**ELA (14):** Phonemic Awareness, Phonics/Decoding, Fluency, Vocabulary, Reading Comprehension, Text Structure, Inferencing, Summarization, Writing Mechanics, Sentence Fluency, Paragraph Organization, Figurative Language, Research/Informational Writing, Critical Analysis
+
+**Math (6):** Number Sense, Operations/Computation, Fractions/Decimals/Percents, Algebraic Reasoning, Geometry/Spatial Reasoning, Data/Statistics Reasoning
+
+## Content types
+
+Reading Passage, Word Problem, Science, Social Studies, Procedural
+
+## Readability frameworks
+
+Grade Level, Lexile, Fountas & Pinnell, Flesch-Kincaid. Pick the one your school uses.
+
+## ELL/WIDA support
+
+WIDA Levels 1-6, BICS/CALP awareness, cognate flagging for Spanish-English transfer.
+
+## Other features
+
+- Mismatch warnings when your settings conflict (e.g., a skill that does not make sense at the selected level)
+- Presets for common scenarios
+- History: last 100 adaptations stored locally via IndexedDB
+- Export: clipboard, `.txt` with metadata, `.docx` with annotations
 
 ## Setup
 
-### Prerequisites
-
-- Node.js 20+
-- Python 3.10+
-- Either: Claude CLI (`claude` command available) **or** an Anthropic API key
-
-### Install
-
 ```bash
-# Frontend
-cd register
 npm install
-
-# Backend
-cd server
-pip install -r requirements.txt
-```
-
-### Run
-
-```bash
-# Option 1: startup script (both servers)
-./start.sh
-
-# Option 2: manual (two terminals)
-# Terminal 1: backend
-cd server && uvicorn server:app --host 127.0.0.1 --port 8000
-
-# Terminal 2: frontend
 npm run dev
 ```
 
-Open http://localhost:5173
+Needs a `.env` file:
 
-### API key (if not using Claude CLI)
+```
+VITE_ANTHROPIC_API_KEY=your_key_here
+```
 
-Go to Settings tab, enter your Anthropic API key. It's stored in localStorage, never sent anywhere except the local backend.
+The key goes directly to Anthropic's API from the browser. Do not deploy this publicly without adding a backend proxy.
 
-## Design
+## Stack
 
-Dark theme derived from synestheizure.com. JetBrains Mono everywhere. Sharp corners, thin borders, uppercase tracking-wide labels. Rust amber (#ffb432) for accents, pine cyan (#00ffff) for ELA/links.
-
-## Skills taxonomy
-
-**ELA (14):** Decoding, Phonemic Awareness, Fluency, Vocabulary in Context, Literal Comprehension, Inferential Comprehension, Main Idea, Text Structure, Author's Purpose, Figurative Language, Summarization, Argumentation, Critical Analysis, Synthesis
-
-**Math (6):** Number Sense, Operations & Computation, Word Problem Comprehension, Mathematical Reasoning, Measurement & Data, Data Analysis & Interpretation
-
-Skills have interaction rules (compatible/tensioned pairs) and content-type mismatch warnings. The engine surfaces these in real time as you select.
-
-## Tech stack
-
-| Layer | Tech |
-|-------|------|
-| Frontend | React 19, TypeScript 5.9, Vite 7, Tailwind CSS v4 |
-| Backend | Python, FastAPI, uvicorn |
-| Model | claude-sonnet-4-20250514 (via CLI or SDK) |
-| Storage | IndexedDB (history), localStorage (API key, preferences) |
-| Export | docx, file-saver |
-
-## Research
-
-Four research documents informed the engine design:
-
-- `reading-levels-research.md` - Lexile, F&P, FK, DRA, ATOS correlation tables; SPED/ELL considerations
-- `math-skill-progressions-research.md` - CCSS progressions, CGI problem types, fluency benchmarks, dyscalculia accommodations
-- `age-based-content-research.md` - Developmental psychology, hi-lo content principles, UDL, trauma-informed content
-- `LEARNING-SCIENCE-RESEARCH.md` - Cognitive load theory, Bloom's/DOK alignment, RTI/MTSS tiers, adaptive system design
+React 19, TypeScript, Vite 7, Tailwind CSS v4. Claude API via direct SDK calls (`claude-sonnet-4-20250514`). Fully client-side; no backend. ~2.3K lines.

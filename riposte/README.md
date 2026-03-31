@@ -1,109 +1,70 @@
 # Riposte
 
-Computational argument evaluator for debate, legal reasoning, and structured argumentation. Part of the [r-suite](https://synestheizure.net).
+Computational argument evaluator. Part of the [R-Suite](../) monorepo.
 
-Riposte takes hierarchical argument trees and runs them through a Rust/WASM engine that computes grounded semantics (Dung's argumentation framework), identifies keystones, detects vulnerabilities, traces dependency chains, and flags dead nodes. It supports multiple debate formats, legal structures, and generic reasoning.
+You give it an argument tree. It tells you which nodes are holding the whole thing up, which ones are dead weight, and which ones will take the roof down with them if they go.
 
 ## What it does
 
-- **Grounded semantics**: labels every node In, Out, or Undecided based on attack/support relations
-- **Keystone detection**: brute-force removal simulation to find the single node whose removal causes maximum damage
-- **Vulnerability analysis**: ranks nodes by impact score and affected-node count
-- **Weak link identification**: surfaces connections where confidence or authority falls below threshold
-- **Dependency chain tracing**: finds linear chains and chokepoints (nodes with sole supporters)
-- **Dead node detection**: identifies nodes that contribute nothing to the argument structure
-- **Paradigm evaluation**: checks argument against debate-specific evaluation frameworks (stock issues, policy, kritik, tabula rasa)
-- **Argumentation scheme tagging**: Walton's top 10 schemes with critical question gap analysis
-- **What-If mode**: ephemeral node removal to test argument resilience without modifying the case
+Riposte runs your argument through a Rust/WASM engine (271KB) implementing Dung's grounded semantics via petgraph. Every node gets labeled In, Out, or Undecided. Then it tells you what that actually means for your case.
 
-## Domains
+**Keystone detection.** Some nodes are load-bearing; remove them and the argument collapses. Riposte finds those.
 
-Seven built-in domain definitions, each with appropriate node types, role weights, and default scaffolds:
+**Vulnerability ranking.** Not all weak links are equal. Riposte ranks them by how much structural damage their failure produces.
 
-| Domain | Description |
-|--------|-------------|
-| LD Debate | Lincoln-Douglas value debate (value, criterion, contentions) |
-| Policy Debate | Two-on-two CX (plan, advantages, disadvantages, topicality) |
-| Public Forum | Accessible two-on-two (contentions, claims, warrants) |
-| Moot Court | Appellate advocacy (IRAC: issue, rule, application, conclusion) |
-| Mock Trial | Trial advocacy (theory of case, elements, testimony, exhibits) |
-| Legal Brief | Written advocacy (questions presented, rule statements, arguments) |
-| Generic | Minimal universal structure (claim, warrant, evidence, impact) |
+**Dependency tracing.** Follow the chain from any node up to the root, or down to every claim it's propping up.
 
-Domains are extensible. Each node type has a role (Ultimate, Standard, Structural, Substantive, Evidentiary, Framing, Procedural) that determines its weight multiplier in the engine.
+**Dead node flagging.** Nodes that contribute nothing. Cut them or shore them up.
 
-## Keyboard shortcuts
+**What-If Mode.** Remove a node ephemerally and watch what collapses. Non-destructive; it's just stress-testing.
 
-| Key | Action |
-|-----|--------|
-| `Enter` | New sibling node |
-| `Tab` | Indent (make child of previous sibling) |
-| `Shift+Tab` | Outdent (move to parent's level) |
-| `Backspace` on empty | Delete node |
-| `Ctrl+Shift+Up/Down` | Move node up/down among siblings |
-| `Ctrl+Z` | Undo (50-item stack) |
-| `Ctrl+Shift+Z` / `Ctrl+Y` | Redo |
-| `Ctrl+1/2/3` | Switch view (outline, flow, graph) |
-| `Ctrl+S` | Save |
+## Debate formats
 
-## Slash commands
+LD, Policy, Public Forum, Moot Court, Mock Trial, Legal Brief, Generic.
 
-Type a slash command in the outliner to set the node type. Commands are domain-specific:
+Each format comes with appropriate paradigm evaluation: stock issues, policy, kritik, tabula rasa. Slash commands adapt per domain: `/value`, `/plan`, `/issue`, `/theory`.
 
-**LD**: `/value`, `/criterion`, `/contention`, `/claim`, `/warrant`, `/evidence`, `/impact`, `/framework`, `/definition`, `/observation`
+Walton's top 10 argumentation schemes are built in, with critical question gap analysis. If you're missing the backing for an argument from analogy, it'll say so.
 
-**Policy**: `/plan`, `/advantage`, `/disadvantage`, `/counterplan`, `/inherency`, `/harms`, `/solvency`, `/significance`, `/uniqueness`, `/link`, `/ilink`, `/impact`, `/topicality`, `/framework`, `/evidence`
+## Views
 
-**Moot Court**: `/issue`, `/rule`, `/application`, `/conclusion`, `/standard`, `/precedent`, `/statute`, `/const`, `/policy`, `/standing`, `/jurisdiction`, `/amicus`
+| View | What it shows |
+|---|---|
+| Outliner | Tree editor. This is where you build. |
+| FlowView | Card layout. This is where you read. |
+| DependencyGraph | SVG with zoom/pan. This is where you find the problems. |
 
-**Mock Trial**: `/theory`, `/coa`, `/element`, `/affdef`, `/defelement`, `/testimony`, `/exhibit`, `/stipulation`, `/instruction`, `/burden`, `/foundation`, `/objection`, `/verdict`
+Switch with `Ctrl+1`, `Ctrl+2`, `Ctrl+3`.
 
-## Architecture
+## Keyboard nav
 
 ```
-src/
-  engine/
-    store.ts       WASM wrapper + IndexedDB persistence + tree helpers
-    types.ts       TypeScript types mirroring Rust engine structs
-    domains.ts     Domain definitions (node types, roles, scaffolds)
-    schemes.ts     Walton's argumentation schemes + gap analysis
-    templateCase.ts  Sample LD Aff case
-  components/
-    Outliner.tsx   Hierarchical tree editor with keyboard navigation
-    FlowView.tsx   Read-only card layout
-    DependencyGraph.tsx  SVG tree visualization with zoom/pan
-    NodeDetail.tsx  Property editor (type, body, source, confidence, authority, scheme)
-    AnalysisPanel.tsx  Engine results display + gap analysis
-    Sidebar.tsx    Case management, paradigm selection, domain picker
-    WhatIfMode.tsx  Ephemeral removal simulation
-    ExportImport.tsx  JSON/Markdown export, JSON import
-    TuiShell.tsx   Theme system + cross-app navigation
-  hooks/
-    useHistory.ts  Undo/redo stack (50 items)
-  wasm/
-    flowthrough_engine.js      WASM bindings
-    flowthrough_engine_bg.wasm  271KB compiled Rust engine
+Enter          new sibling node
+Tab            indent (make child)
+Shift+Tab      outdent
+Ctrl+Z / Y     undo/redo
+Ctrl+1/2/3     switch views
 ```
 
-The Rust engine (in `crates/engine/`) uses petgraph for graph operations and serde for serialization. It implements grounded semantics via iterative fixed-point computation, keystone detection via brute-force removal simulation, and paradigm-specific evaluation constraints.
+## Export
 
-## Development
+JSON, Markdown, Word.
+
+## Setup
 
 ```bash
 npm install
-npm run dev      # dev server on localhost:5173
-npm run build    # production build to dist/
+npm run dev
 ```
 
-Requires the WASM engine files in `src/wasm/`. These are pre-compiled from the Rust source in the Flowthrough crates directory.
+No API key. No backend. Everything local.
 
 ## Stack
 
-- React 19 + TypeScript + Vite 7
-- Tailwind CSS v4
-- Rust/WASM engine (petgraph, serde, wasm-bindgen)
-- IndexedDB via idb-keyval (offline-first, no backend)
+React 19, TypeScript, Vite 7, Tailwind CSS v4, Rust/WASM (petgraph), IndexedDB via idb-keyval. ~7.3K lines, largest tool in the suite.
 
-## License
+## Context
 
-Private. Part of the r-suite monorepo.
+Dung's abstract argumentation framework (1995) treats arguments as nodes and attacks as directed edges, then computes which arguments survive under various semantics. Grounded semantics is the most conservative: a node is In only if every attacker is definitively Out. This makes it the right choice for adversarial contexts where you want to know what you can actually defend, not what you can get away with claiming.
+
+If you did competitive debate, this is what a flow looks like when it can talk back.
