@@ -40,7 +40,7 @@ export function Settings({ isOpen, onClose }: SettingsProps) {
             value={apiKey}
             onChange={(e) => { setApiKey(e.target.value); setSaved(false) }}
             className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
-            placeholder="sk-ant-api03-..."
+            placeholder="API key"
           />
           <div className="text-[9px] text-fg-dim mt-1">
             Required for LLM features (extraction, gap analysis, relation inference).
