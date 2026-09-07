@@ -24,18 +24,18 @@ interface DashboardProps {
 // ── Color palette ──────────────────────────────────────────────────────────────
 
 const COLORS = {
-  cyan: '#00ffff',
-  blood: '#ff2a00',
-  amber: '#ffb432',
-  ice: '#a5f3fc',
-  rust: '#b7410e',
-  deepPine: '#004d40',
-  gray: '#6b7280',
-  bg: '#0d0d0d',
-  bgSecondary: '#111414',
-  text: '#e5e7eb',
-  dim: '#6b7280',
-  border: '#004d40',
+  cyan: 'var(--color-cyan)',
+  blood: 'var(--color-blood)',
+  amber: 'var(--color-amber)',
+  ice: 'var(--color-sage)',
+  rust: 'var(--color-rust)',
+  deepPine: 'var(--color-border)',
+  gray: 'var(--color-fg-dim)',
+  bg: 'var(--color-bg)',
+  bgSecondary: 'var(--color-bg-secondary)',
+  text: 'var(--color-fg)',
+  dim: 'var(--color-fg-dim)',
+  border: 'var(--color-border)',
 };
 
 const PLATFORM_CHART_COLORS: Record<string, string> = {
@@ -896,7 +896,7 @@ export default function Dashboard({ datasets }: DashboardProps) {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto overflow-y-auto h-full px-4 pb-12">
+    <div className="recount-dashboard w-full max-w-6xl mx-auto overflow-y-auto h-full px-4 pb-12">
       {/* ── Toolbar: export + date filter ── */}
       <div className="flex items-center gap-4 pt-4 pb-2 flex-wrap">
         <button

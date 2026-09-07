@@ -175,7 +175,7 @@ export default function UploadZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={openFilePicker}
-        className={`border-2 border-dashed p-12 text-center transition-colors ${
+        className={`recount-drop border-2 border-dashed p-12 text-center transition-colors ${
           !selectedPlatform
             ? 'border-border/50 text-fg-dim/50 cursor-not-allowed'
             : isDragging

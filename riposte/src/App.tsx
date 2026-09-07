@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { TuiShell } from './components/TuiShell'
+import { TuiShell, TuiHeader } from './components/TuiShell'
 import { Outliner } from './components/Outliner'
 import { FlowView } from './components/FlowView'
 import { DependencyGraph } from './components/DependencyGraph'
@@ -194,11 +194,15 @@ function App() {
   // ---- Keyboard shortcuts ----
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (currentCase) saveCase(currentCase).catch(error => console.error('Save failed:', error))
+        return
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       if (e.ctrlKey && e.key === '1') { e.preventDefault(); setActiveView('outline') }
       if (e.ctrlKey && e.key === '2') { e.preventDefault(); setActiveView('flow') }
       if (e.ctrlKey && e.key === '3') { e.preventDefault(); setActiveView('graph') }
-      if (e.ctrlKey && e.key === 's') { e.preventDefault(); if (currentCase) saveCase(currentCase) }
       if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
         e.preventDefault()
         const prev = history.undo(currentCase?.nodes ?? [])
@@ -378,12 +382,9 @@ function App() {
   const weakLinks = engineResult?.weak_links ?? []
 
   return (
-    <div className="flex flex-col h-screen bg-bg text-fg overflow-hidden pb-7">
+    <div className="project-app bg-bg text-fg">
       {/* Header: view tabs */}
-      <header className="flex items-center border-b border-border shrink-0">
-        <h1 className="text-amber text-sm font-bold tracking-[0.3em] uppercase px-4 py-2 shrink-0">
-          RIPOSTE
-        </h1>
+      <TuiHeader appName="riposte">
         <nav className="flex">
           {(['outline', 'flow', 'graph'] as const).map((v, i) => (
             <button
@@ -425,18 +426,18 @@ function App() {
         >
           {sidebarCollapsed ? '>' : '<'} cases
         </button>
-      </header>
+      </TuiHeader>
 
       {/* Main: sidebar + content + right panel */}
       <main
-        className="flex-1 min-h-0 overflow-hidden"
+        className="riposte-workspace flex-1 min-h-0 overflow-hidden"
         style={{
           display: 'grid',
           gridTemplateColumns: sidebarCollapsed ? '0px 1fr 300px' : '220px 1fr 300px',
         }}
       >
         {/* Sidebar */}
-        <div className={`border-r border-border overflow-hidden ${sidebarCollapsed ? 'w-0' : 'w-[220px]'}`}
+        <div className={`riposte-sidebar border-r border-border overflow-hidden ${sidebarCollapsed ? 'w-0' : 'w-[220px]'}`}
           style={{ transition: 'width 0.15s' }}
         >
           {!sidebarCollapsed && (
@@ -462,7 +463,7 @@ function App() {
         <div
           ref={outlineRef}
           tabIndex={-1}
-          className="overflow-auto border-r border-border outline-none"
+          className="riposte-editor overflow-auto border-r border-border outline-none"
         >
           {currentCase ? (
             <>

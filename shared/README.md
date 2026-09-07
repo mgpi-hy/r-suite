@@ -1,0 +1,9 @@
+# Shared terminal UI
+
+`TuiShell.tsx`, `themes.ts`, and `project.css` are the canonical interface for the five website tools in this repository and FlowSheet. Run `node shared/sync.mjs ../flowsheet` after editing them. Generated copies are committed so each app builds independently.
+
+The site supplies the common `/fonts/JetBrainsMono-*.woff2` files. Local standalone previews fall back to the system monospace font if those files are unavailable. The shell reads the website's theme preference, defaults to light Belladonna, and retains all previous named suite themes. `theme light` and `theme dark` select the Belladonna pair.
+
+The command prompt folds its transcript when focus leaves the footer; history and unfinished input remain intact. Normal Tab navigation remains available to form controls and editors. F6/Shift+F6 selects panes, and the theme, project, and help menus use native dialogs.
+
+The website repository's `npm run build:projects` rebuilds and installs all six apps. Its `tests/projects.browser.cjs` checks synthetic imports, edits, analysis, persistence, timers, exports, themes, and responsive layouts in isolated browser contexts.

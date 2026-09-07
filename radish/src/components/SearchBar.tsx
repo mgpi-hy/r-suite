@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
 
 // MVP: hardcoded suggestions for typeahead
 const SUGGESTIONS = [
@@ -15,6 +15,7 @@ interface SearchBarProps {
 }
 
 export function SearchBar({ onSearch, loading }: SearchBarProps) {
+  const listId = useId()
   const [query, setQuery] = useState('')
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(-1)
@@ -24,10 +25,6 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
   const filtered = query.length >= 2
     ? SUGGESTIONS.filter(w => w.startsWith(query.toLowerCase())).slice(0, 8)
     : []
-
-  useEffect(() => {
-    setSelectedIndex(-1)
-  }, [query])
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -43,6 +40,7 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
     const trimmed = word.trim()
     if (!trimmed) return
     setQuery(trimmed)
+    setSelectedIndex(-1)
     setShowSuggestions(false)
     onSearch(trimmed)
   }
@@ -68,39 +66,44 @@ export function SearchBar({ onSearch, loading }: SearchBarProps) {
 
   return (
     <div ref={containerRef} className="max-w-xl mx-auto relative">
-      <div className="relative">
+      <form className="word-command" onSubmit={event => { event.preventDefault(); submit(query) }}>
+        <label htmlFor={`${listId}-input`}>$ lookup</label>
         <input
           ref={inputRef}
+          id={`${listId}-input`}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showSuggestions && filtered.length > 0}
+          aria-controls={showSuggestions && filtered.length > 0 ? listId : undefined}
+          aria-activedescendant={showSuggestions && selectedIndex >= 0 ? `${listId}-${selectedIndex}` : undefined}
           type="text"
           value={query}
           onChange={e => {
             setQuery(e.target.value)
+            setSelectedIndex(-1)
             setShowSuggestions(true)
           }}
           onFocus={() => setShowSuggestions(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Look up a word..."
+          aria-label="Word to look up" placeholder="Look up a word..."
           disabled={loading}
           className="w-full px-5 py-3 text-base font-mono
             bg-[var(--color-bg-secondary)] border border-[var(--color-border)]
             text-[var(--color-fg-bright)]
-            placeholder:text-[var(--color-fg-dim)] placeholder:italic
+            placeholder:text-[var(--color-fg-dim)]
             focus:outline-none focus:border-[var(--color-pine)]
             transition-all disabled:opacity-50"
         />
-        {loading && (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2">
-            <div className="w-4 h-4 border-2 border-[var(--color-border)] border-t-[var(--color-fg)] animate-spin" />
-          </div>
-        )}
-      </div>
+        <button type="submit" disabled={loading || !query.trim()}>{loading ? '[…]' : '[lookup]'}</button>
+      </form>
 
       {/* Suggestions dropdown */}
       {showSuggestions && filtered.length > 0 && (
-        <ul className="absolute z-50 w-full mt-1 py-1 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] shadow-lg overflow-hidden">
+        <ul role="listbox" id={listId} className="absolute z-50 w-full mt-1 py-1 bg-[var(--color-bg-secondary)] border border-[var(--color-border)] shadow-lg overflow-hidden">
           {filtered.map((word, i) => (
             <li
               key={word}
+              id={`${listId}-${i}`} role="option" aria-selected={i === selectedIndex}
               onMouseDown={() => submit(word)}
               onMouseEnter={() => setSelectedIndex(i)}
               className={`px-5 py-2 cursor-pointer font-mono text-sm transition-colors ${

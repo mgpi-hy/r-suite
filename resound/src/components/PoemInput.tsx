@@ -104,7 +104,8 @@ export function PoemInput({
     <div style={{
       display: 'flex',
       flexDirection: 'column',
-      height: '100%',
+      flex: 1,
+      minHeight: 0,
       padding: '12px',
       gap: '8px',
       overflow: 'hidden',
@@ -116,7 +117,7 @@ export function PoemInput({
         onChange={e => onTitleChange(e.target.value)}
         onFocus={() => setFocused('title')}
         onBlur={() => setFocused(null)}
-        placeholder="Untitled"
+        aria-label="Poem title" placeholder="Untitled"
         style={{
           background: 'var(--color-bg-secondary)',
           border: `1px solid ${focused === 'title' ? 'var(--color-cyan)' : 'var(--color-border)'}`,
@@ -133,11 +134,14 @@ export function PoemInput({
 
       {/* Textarea */}
       <textarea
+        onKeyDown={event => {
+          if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && canAnalyze) { event.preventDefault(); onAnalyze() }
+        }}
         value={poemText}
         onChange={e => onTextChange(e.target.value)}
         onFocus={() => setFocused('text')}
         onBlur={() => setFocused(null)}
-        placeholder="Paste or type a poem..."
+        aria-label="Poem text" placeholder="Paste or type a poem..."
         style={{
           background: 'var(--color-bg-secondary)',
           border: `1px solid ${focused === 'text' ? 'var(--color-cyan)' : 'var(--color-border)'}`,
