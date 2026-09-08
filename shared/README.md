@@ -6,4 +6,6 @@ The site supplies the common `/fonts/JetBrainsMono-*.woff2` files. Local standal
 
 The command prompt folds its transcript when focus leaves the footer; history and unfinished input remain intact. Normal Tab navigation remains available to form controls and editors. F6/Shift+F6 selects panes, and the theme, project, and help menus use native dialogs.
 
+`theme bromber` selects Brómber: dark timber, parchment text, woad blue, bramble green, brass and ember accents. The theme menu also lists it; `brombr` and `brómber` are command aliases. It shares the website's saved preference and uses an interlaced text mark in the status line.
+
 The website repository's `npm run build:projects` rebuilds and installs all six apps. Its `tests/projects.browser.cjs` checks synthetic imports, edits, analysis, persistence, timers, exports, themes, and responsive layouts in isolated browser contexts.
