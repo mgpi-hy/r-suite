@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { applyTheme, resolveTheme, savedTheme, themeNames, type ThemeName } from './themes'
+import { applyTheme, resolveTheme, savedTheme, themeNames, THEME_LABELS, THEME_MARKS, type ThemeName } from './themes'
 
 interface ShortcutCategory { category: string; items: { keys: string[]; description: string }[] }
 interface TuiShellProps {
@@ -80,8 +80,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
       localStorage.setItem('r-suite-theme', next)
       const raw = localStorage.getItem('synestheizure-state')
       const state = raw ? JSON.parse(raw) : {}
-      // The original suite's black/cyan theme has no corresponding site theme.
-      if (next !== 'default') localStorage.setItem('synestheizure-state', JSON.stringify({ ...state, theme: next }))
+      localStorage.setItem('synestheizure-state', JSON.stringify({ ...state, theme: next }))
     } catch { /* Themes also work when storage is unavailable. */ }
   }
   function run() {
@@ -92,7 +91,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
     const [verb, arg] = command.toLowerCase().split(/\s+/)
     let result = ''
     if (verb === 'clear') { setLines([]); return }
-    if (verb === 'help') result = 'help · ls · cd <project> · theme <light|dark|name> · pwd · whoami · clear'
+    if (verb === 'help') result = `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
     else if (verb === 'ls') result = APPS.map(app => `${app}/`).join('  ')
     else if (verb === 'pwd') result = `~/projects/${appName}`
     else if (verb === 'whoami') result = 'guest@synestheizure'
@@ -100,7 +99,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
       const next = arg && resolveTheme(arg)
       if (!arg) setDialog('theme')
       else if (next) { changeTheme(next); result = `theme: ${next}` }
-      else result = `Unknown theme. Choose: light, dark, ${themeNames.join(', ')}`
+      else result = `Unknown theme. Choose: ${themeNames.join(', ')}`
     } else if (verb === 'cd' || verb === 'open') {
       const target = (arg || '').replace(/^\//, '').replace(/\/$/, '')
       if (APPS.includes(target)) window.location.assign(`/${target}/index.html`)
@@ -126,12 +125,12 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
           }
         }} />
       </form>
-      <div className="tui-status"><span className="tui-status-path">~/projects/{appName}</span><span className="tui-status-pane">[{paneName}]</span><span className="tui-weave" aria-hidden="true">{theme === 'bromber' ? '─<+>─' : '─<◇>─'}</span><div className="tui-status-actions"><button type="button" onClick={() => setDialog('apps')}>projects</button><button type="button" onClick={() => setDialog('theme')}>{theme === 'belladonna-light' ? 'light' : theme === 'belladonna' ? 'dark' : theme === 'bromber' ? 'Brómber' : theme}</button><button type="button" onClick={() => setDialog('help')}>? keys</button></div></div>
+      <div className="tui-status"><span className="tui-status-path">~/projects/{appName}</span><span className="tui-status-pane">[{paneName}]</span><span className="tui-weave" aria-hidden="true">{THEME_MARKS[theme]}</span><div className="tui-status-actions"><button type="button" onClick={() => setDialog('apps')}>projects</button><button type="button" onClick={() => setDialog('theme')}>{theme === 'bromber' ? 'Brómber' : theme}</button><button type="button" onClick={() => setDialog('help')}>? keys</button></div></div>
     </footer>
     <dialog className="tui-dialog" ref={dialogRef} aria-labelledby="tui-dialog-title" onCancel={event => { event.preventDefault(); setDialog(null) }}>
       <div className="tui-dialog-heading"><h2 id="tui-dialog-title">{dialog === 'theme' ? '/etc/themes' : dialog === 'apps' ? '~/projects' : 'help.txt'}</h2><button type="button" aria-label="Close dialog" onClick={() => setDialog(null)}>[esc / close]</button></div>
       <div className="tui-dialog-body">
-        {dialog === 'theme' && themeNames.map(name => <button type="button" className="tui-choice" key={name} aria-pressed={theme === name} onClick={() => { changeTheme(name); setDialog(null) }}><span>{theme === name ? '[x]' : '[ ]'} {name === 'belladonna-light' ? 'Belladonna / light' : name === 'belladonna' ? 'Belladonna / dark' : name === 'bromber' ? 'Brómber / timber & woad' : name}</span></button>)}
+        {dialog === 'theme' && themeNames.map(name => <button type="button" className="tui-choice" key={name} aria-pressed={theme === name} onClick={() => { changeTheme(name); setDialog(null) }}><span>{theme === name ? '[x]' : '[ ]'} {name === 'bromber' ? 'Brómber' : name}</span><small>{THEME_LABELS[name]}</small></button>)}
         {dialog === 'apps' && APPS.map((app, index) => <a className="tui-choice" href={`/${app}/index.html`} key={app}><span>{app === appName ? '>' : ' '} {app}/</span><small>{DESCRIPTIONS[index]}</small></a>)}
         {dialog === 'help' && [...shortcuts, { category: 'Terminal', items: [{ keys: ['F6', 'Shift+F6'], description: 'Next / previous pane' }, { keys: ['Tab'], description: 'Next control' }, { keys: [':'], description: 'Command line' }, { keys: ['t', '?'], description: 'Themes / help (outside controls)' }, { keys: ['Esc'], description: 'Close dialog or fold command line' }] }].map((category, index) => <section key={index}><h3>{category.category}</h3><dl>{category.items.map((item, i) => <div key={i}><dt>{item.keys.join(' / ')}</dt><dd>{item.description}</dd></div>)}</dl></section>)}
       </div>
