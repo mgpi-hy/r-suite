@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { HierarchicalNode, ImpactWeights, SpeechEntry } from '../engine/types'
 import { ATTACK_TYPES } from '../engine/types'
 import type { NodeFlags } from '../engine/summary'
+import { STANDING_CLASS, STANDING_HELP } from '../engine/summary'
 import { getDomain } from '../engine/domains'
 import { domainTypeOf } from '../engine/nodeTypes'
 import { getAllSchemes } from '../engine/schemes'
@@ -45,7 +46,6 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
   const schemes = getAllSchemes()
   const scheme = schemes.find(s => s.id === node.metadata.scheme)
   const strength = node.relation_confidence * node.relation_authority
-  const status = flags?.removed ? 'cut (what-if)' : flags?.status ?? 'not analysed'
   const setMeta = (patch: Record<string, string | undefined>) => {
     const metadata = { ...node.metadata }
     for (const [k, v] of Object.entries(patch)) {
@@ -67,10 +67,9 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
   return (
     <div className="rp-detail">
       <div className="rp-detail-status">
-        <span className={flags?.status === 'In' ? 'rp-in' : flags?.status === 'Out' ? 'rp-out' : 'rp-dim'}>{String(status).toUpperCase()}</span>
+        <span className={flags?.state ? STANDING_CLASS[flags.state] : 'rp-dim'}>{flags?.state ? STANDING_HELP[flags.state] : 'not analysed yet'}</span>
         {flags?.keystone && <span className="rp-key">keystone</span>}
         {flags?.weak && <span className="rp-warn">weak link</span>}
-        {flags?.dead && <span className="rp-dim">dead</span>}
         {!isOwnCase && <span className="rp-dim">speech argument</span>}
       </div>
 

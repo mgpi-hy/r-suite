@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { HierarchicalNode, SpeechEntry } from '../engine/types'
 import type { Summary } from '../engine/summary'
-import { labelOf } from '../engine/summary'
+import { labelOf, STANDING_CLASS, STANDING_GLYPH, STANDING_HELP } from '../engine/summary'
 import {
   MAX_DEPTH, createEmptyNode, findNode, indent, pathTo, insertAfter, insertAfterMany, locate, moveAmongSiblings,
   outdent, prependChild, appendChild, removeNode, updateNode, visibleRows, type VisibleRow,
@@ -28,19 +28,11 @@ interface OutlinerProps {
 
 type FocusRequest = { id: string; caret: 'end' | 'start' } | null
 
-const STATUS_GLYPH = { In: '+', Out: 'x', Undecided: '?' } as const
-
 function statusOf(row: VisibleRow, summary: Summary) {
   const f = summary.flags.get(row.node.id)
-  if (!f) return { glyph: ' ', cls: 'rp-dim', title: 'not analysed yet' }
-  if (f.removed) return { glyph: '-', cls: 'rp-dim', title: 'removed in What-If' }
-  if (f.fell) return { glyph: '!', cls: 'rp-out', title: 'fell after the What-If removal' }
-  if (!f.status) return { glyph: ' ', cls: 'rp-dim', title: '' }
-  return {
-    glyph: STATUS_GLYPH[f.status],
-    cls: f.status === 'In' ? 'rp-in' : f.status === 'Out' ? 'rp-out' : 'rp-dim',
-    title: f.status === 'In' ? 'IN: survives' : f.status === 'Out' ? 'OUT: defeated' : 'UNDECIDED',
-  }
+  if (!f?.state) return { glyph: ' ', cls: 'rp-dim', title: 'not analysed yet' }
+  if (f.fell) return { glyph: '!', cls: 'rp-out', title: 'fell after the What-If cut' }
+  return { glyph: STANDING_GLYPH[f.state], cls: STANDING_CLASS[f.state], title: STANDING_HELP[f.state] }
 }
 
 function matchCommands(commands: SlashCommand[], text: string): SlashCommand[] {
@@ -310,7 +302,6 @@ export function Outliner({
               'rp-row',
               isSelected ? 'is-selected' : '',
               f?.removed ? 'is-removed' : '',
-              f?.dead ? 'is-dead' : '',
               f?.keystone ? 'is-keystone' : '',
               matchSet.has(node.id) ? 'is-match' : '',
             ].filter(Boolean).join(' ')}
@@ -347,9 +338,9 @@ export function Outliner({
             <span className="rp-badges">
               {hidden > 0 && <span className="rp-dim">+{hidden}</span>}
               {f?.keystone && <span className="rp-key">keystone</span>}
-              {f?.fell && <span className="rp-out">fell</span>}
+              {f?.fell && <span className="rp-out">falls</span>}
+              {f?.state === 'fallen' && !f.fell && <span className="rp-out" title="everything under it is answered or gone">fallen</span>}
               {f?.weak && <span className="rp-warn" title="Weak link to its parent: low confidence or authority">weak</span>}
-              {f?.dead && <span className="rp-dim" title="Supports nothing the case needs">dead</span>}
               {attackTarget && (
                 <span className="rp-out" title="Attack relation">
                   {node.metadata.attack_type ?? 'Rebuttal'} → {labelOf(nodes, speeches, attackTarget).slice(0, 24)}

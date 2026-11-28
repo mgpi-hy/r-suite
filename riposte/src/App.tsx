@@ -479,11 +479,11 @@ function App() {
       case 'keystone': {
         if (!c || !summary.keystone) return 'No keystone yet.'
         setSelectedId(summary.keystone.node_id)
-        return `${labelOf(c.nodes, speeches, summary.keystone.node_id)}: ${summary.keystone.description}`
+        return `${labelOf(c.nodes, speeches, summary.keystone.node_id)}: if it falls, so does ${summary.keystone.falls.map(id => labelOf(c.nodes, speeches, id)).join(' > ')}`
       }
       case 'status': {
         const k = summary.counts
-        return `${k.total} arguments · ${k.in} in · ${k.out} out · ${k.undecided} undecided · ${k.weak} weak · ${k.dead} dead`
+        return `${k.total} arguments · ${k.standing} standing · ${k.answered} answered · ${k.contested} contested · ${k.fallen} fallen · ${k.weak} weak links`
       }
       case 'find': {
         if (!arg) { setActiveView('outline'); setFindOpen(true); return null }

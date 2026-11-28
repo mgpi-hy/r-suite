@@ -88,8 +88,9 @@ export function DependencyGraph({ nodes, speeches, domain, summary, selectedId, 
     const f = summary.flags.get(id)
     if (f?.removed) return 'var(--color-fg-dim)'
     if (f?.keystone) return 'var(--color-amber)'
-    if (f?.status === 'Out') return 'var(--color-blood)'
-    if (f?.status === 'In') return 'var(--color-cyan)'
+    if (f?.state === 'answered' || f?.state === 'fallen') return 'var(--color-blood)'
+    if (f?.state === 'contested') return 'var(--color-amber)'
+    if (f?.state === 'standing') return 'var(--color-cyan)'
     return 'var(--color-fg-dim)'
   }
 
@@ -144,7 +145,7 @@ export function DependencyGraph({ nodes, speeches, domain, summary, selectedId, 
               <g key={node.id} transform={`translate(${x} ${y})`} className="rp-graph-node" opacity={f?.removed ? 0.35 : f?.dead ? 0.55 : 1}
                 onClick={() => onSelect(node.id)}
                 onDoubleClick={() => isWhatIfActive && onToggleRemove(node.id)}>
-                <title>{`${typeLabel(node, domain)}: ${label}${f?.status ? ` (${f.status})` : ''}${isWhatIfActive ? '\nDouble-click to cut/restore' : ''}`}</title>
+                <title>{`${typeLabel(node, domain)}: ${label}${f?.state ? ` (${f.state})` : ''}${isWhatIfActive ? '\nDouble-click to cut/restore' : ''}`}</title>
                 <rect width={W} height={H} fill="var(--color-bg)" stroke={isSel ? 'var(--color-fg-bright)' : stroke(node.id)} strokeWidth={isSel ? 2 : 1}
                   strokeDasharray={removedNodeIds.has(node.id) ? '4 3' : undefined} />
                 <rect width={4} height={H} fill={stroke(node.id)} />

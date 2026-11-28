@@ -4,6 +4,7 @@ import type { Summary } from '../engine/summary'
 import { createEmptyNode, flattenTree, mapNode, removeNode } from '../engine/tree'
 import { typeLabel } from '../engine/nodeTypes'
 import { caseColumnIndex, caseSpeechName, nextSpeech } from '../engine/rounds'
+import { STANDING_CLASS, STANDING_GLYPH, STANDING_HELP } from '../engine/summary'
 
 interface FlowViewProps {
   nodes: HierarchicalNode[]
@@ -24,7 +25,6 @@ interface FlowViewProps {
 interface Column { key: string; title: string; side: string; speechId: string | null; items: { node: HierarchicalNode; depth: number }[] }
 interface Row { cells: Map<string, { node: HierarchicalNode; depth: number }[]> }
 
-const GLYPH = { In: '+', Out: 'x', Undecided: '?' } as const
 
 /**
  * The round as a paper flow: one column per speech, the case in its own
@@ -134,10 +134,10 @@ export function FlowView({
               <div key={col.key} className="rp-flow2-cell">
                 {cell.map(({ node, depth }) => {
                   const f = summary.flags.get(node.id)
-                  const cls = ['rp-flow2-card', selectedId === node.id ? 'is-selected' : '', f?.status === 'Out' ? 'is-out' : '', f?.removed ? 'is-removed' : '', f?.keystone ? 'is-keystone' : ''].filter(Boolean).join(' ')
+                  const cls = ['rp-flow2-card', selectedId === node.id ? 'is-selected' : '', f?.state === 'answered' || f?.state === 'fallen' ? 'is-out' : '', f?.removed ? 'is-removed' : '', f?.keystone ? 'is-keystone' : ''].filter(Boolean).join(' ')
                   return (
                     <div key={node.id} className={cls} style={col.speechId ? undefined : { paddingLeft: `${Math.min(depth, 5)}ch` }}>
-                      <span className={`rp-glyph ${f?.status === 'In' ? 'rp-in' : f?.status === 'Out' ? 'rp-out' : 'rp-dim'}`}>{f?.status ? GLYPH[f.status] : ' '}</span>
+                      <span className={`rp-glyph ${f?.state ? STANDING_CLASS[f.state] : 'rp-dim'}`} title={f?.state ? STANDING_HELP[f.state] : ''}>{f?.state ? STANDING_GLYPH[f.state] : ' '}</span>
                       <input
                         value={node.label}
                         aria-label={`${col.title} argument`}

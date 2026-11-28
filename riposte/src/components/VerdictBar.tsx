@@ -17,75 +17,76 @@ interface VerdictBarProps {
   onRestoreAll: () => void
 }
 
-function NodeRef({ id, nodes, speeches, onSelect }: { id: string; nodes: HierarchicalNode[]; speeches: SpeechEntry[]; onSelect: (id: string) => void }) {
-  return (
-    <button type="button" className="rp-ref" onClick={() => onSelect(id)}>
-      {labelOf(nodes, speeches, id)}
-    </button>
-  )
-}
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 /**
- * The one line that says what the engine found, in words: which argument
- * the case rests on, and in What-If mode, what fell.
+ * One line that says what the case rests on, in a debater's words; in
+ * What-If, what fell. Then the tally.
  */
 export function VerdictBar({
   nodes, speeches, summary, whatIf, error, paradigmRejected, computationMs, throughLabel,
   onSelect, onCutKeystone, onExitWhatIf, onRestoreAll,
 }: VerdictBarProps) {
   const { keystone, counts } = summary
-  const ref = (id: string) => <NodeRef id={id} nodes={nodes} speeches={speeches} onSelect={onSelect} />
-  const affected = keystone?.affected_nodes ?? []
+  const ref = (id: string) => (
+    <button key={id} type="button" className="rp-ref" onClick={() => onSelect(id)}>{labelOf(nodes, speeches, id)}</button>
+  )
+  const list = (ids: string[]) => ids.map((id, i) => <span key={id}>{i > 0 && (i === ids.length - 1 ? ' and ' : ', ')}{ref(id)}</span>)
+
+  let line: React.ReactNode
+  if (error) {
+    line = <span className="rp-out">engine error: {error}</span>
+  } else if (whatIf) {
+    line = (
+      <>
+        <span className="rp-tag rp-warn">what-if</span>{' '}
+        {summary.removedCount === 0
+          ? <>cut an argument (<kbd>Alt+R</kbd> or <span className="rp-dim">[cut]</span>) to see what falls with it.</>
+          : <>
+              {summary.removedCount} {plural(summary.removedCount, 'argument', 'arguments')} cut;{' '}
+              {summary.fallen.length > 0
+                ? <>{summary.fallen.length} more {plural(summary.fallen.length, 'falls', 'fall')} with {plural(summary.removedCount, 'it', 'them')}: {list(summary.fallen.slice(0, 3))}{summary.fallen.length > 3 && '…'}</>
+                : 'nothing above falls: every line it touched has other support.'}
+              {' '}<button type="button" className="rp-btn-inline" onClick={onRestoreAll}>[restore all]</button>
+            </>}
+        {' '}<button type="button" className="rp-btn-inline" onClick={onExitWhatIf}>[exit]</button>
+      </>
+    )
+  } else if (keystone) {
+    const top = keystone.falls.slice(-1)
+    const between = keystone.falls.length - 1
+    line = (
+      <>
+        <span className="rp-tag rp-key">keystone</span>{' '}
+        {ref(keystone.node_id)}: if it falls, {list(top)} falls with it
+        {between > 0 && <span className="rp-dim"> (and {between} {plural(between, 'line', 'lines')} between)</span>}.
+        {' '}<button type="button" className="rp-btn-inline" onClick={() => onCutKeystone(keystone.node_id)}>[try it]</button>
+      </>
+    )
+  } else if (counts.total > 1) {
+    line = <span className="rp-dim">No single argument holds a line up: everything with support has more than one.</span>
+  } else {
+    line = <span className="rp-dim">Add arguments to see what the case rests on.</span>
+  }
+
+  const tally: [number, string, string][] = [
+    [counts.answered, 'answered', 'rp-out'],
+    [counts.contested, 'contested', 'rp-warn'],
+    [counts.fallen, 'fallen', 'rp-out'],
+    [counts.cut, 'cut', 'rp-dim'],
+    [counts.weak, counts.weak === 1 ? 'weak link' : 'weak links', 'rp-warn'],
+  ]
 
   return (
     <div className="rp-verdict" role="status" aria-live="polite">
-      {error ? (
-        <div className="rp-out">engine error: {error}</div>
-      ) : whatIf ? (
-        <div>
-          <span className="rp-tag rp-warn">what-if</span>{' '}
-          {summary.removedCount === 0
-            ? <>Cut an argument (<kbd>Alt+R</kbd> or <span className="rp-dim">[cut]</span>) to see what falls with it.</>
-            : <>
-                {summary.removedCount} argument{summary.removedCount === 1 ? '' : 's'} cut
-                {summary.fallen.length > 0
-                  ? <>; {summary.fallen.length} more fell: {summary.fallen.slice(0, 4).map((id, i) => <span key={id}>{i > 0 && ', '}{ref(id)}</span>)}{summary.fallen.length > 4 && '…'}</>
-                  : '; nothing else changed status.'}
-                {' '}<button type="button" className="rp-btn-inline" onClick={onRestoreAll}>[restore all]</button>
-              </>}
-          {' '}<button type="button" className="rp-btn-inline" onClick={onExitWhatIf}>[exit]</button>
-        </div>
-      ) : keystone ? (
-        <div>
-          <span className="rp-tag rp-key">keystone</span>{' '}
-          {ref(keystone.node_id)}
-          {affected.length > 0
-            ? <span title={affected.map(id => labelOf(nodes, speeches, id)).join('\n')}>: lose it and {affected.length} argument{affected.length === 1 ? '' : 's'} go with it</span>
-            : <span className="rp-dim">: {keystone.description}</span>}
-          {' '}<button type="button" className="rp-btn-inline" onClick={() => onCutKeystone(keystone.node_id)}>[cut it]</button>
-        </div>
-      ) : null}
-      {!error && !whatIf && summary.chokepoint && (
-        <div>
-          <span className="rp-tag rp-warn">rests on one</span>{' '}
-          {ref(summary.chokepoint.node_id)} depends entirely on {ref(summary.chokepoint.sole_supporter_id)}
-        </div>
-      )}
-      {!error && !whatIf && !keystone && (counts.total > 0 ? (
-        <div className="rp-dim">No single argument holds the case up. Nothing is a keystone.</div>
-      ) : (
-        <div className="rp-dim">Add arguments to see what the case rests on.</div>
-      ))}
+      <div>{line}</div>
       <div className="rp-counts">
-        <span>{counts.total} args</span>
-        <span className="rp-in">{counts.in} in</span>
-        <span className={counts.out ? 'rp-out' : 'rp-dim'}>{counts.out} out</span>
-        {counts.undecided > 0 && <span>{counts.undecided} undecided</span>}
-        <span className={counts.weak ? 'rp-warn' : 'rp-dim'}>{counts.weak} weak</span>
-        <span className="rp-dim">{counts.dead} dead</span>
-        {throughLabel && <span className="rp-warn">through {throughLabel}</span>}
+        <span>{counts.total} {plural(counts.total, 'argument', 'arguments')}</span>
+        <span className="rp-in">{counts.standing} standing</span>
+        {tally.filter(([n]) => n > 0).map(([n, label, cls]) => <span key={label} className={cls}>{n} {label}</span>)}
+        {throughLabel && <span className="rp-warn">round shown through {throughLabel}</span>}
         {paradigmRejected && <span className="rp-out">paradigm rejected; using tabula rasa</span>}
-        {computationMs !== null && <span className="rp-dim">{computationMs < 10 ? computationMs.toFixed(1) : Math.round(computationMs)}ms</span>}
+        {computationMs !== null && <span className="rp-faint">{computationMs < 10 ? computationMs.toFixed(1) : Math.round(computationMs)}ms</span>}
       </div>
     </div>
   )

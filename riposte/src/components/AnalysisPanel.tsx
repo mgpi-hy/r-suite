@@ -47,8 +47,8 @@ export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCu
         <div className="rp-card">
           <div className="rp-key">KEYSTONE</div>
           <div>{ref(summary.keystone.node_id)}</div>
-          <p className="rp-dim">{summary.keystone.description}</p>
-          <button type="button" className="rp-btn-inline" onClick={() => onCut(summary.keystone!.node_id)}>[cut it in what-if]</button>
+          <p className="rp-dim">If it falls, these fall with it: {summary.keystone.falls.map((id, i) => <span key={id}>{i > 0 && ', '}{ref(id)}</span>)}.</p>
+          <button type="button" className="rp-btn-inline" onClick={() => onCut(summary.keystone!.node_id)}>[try it in what-if]</button>
         </div>
       )}
 

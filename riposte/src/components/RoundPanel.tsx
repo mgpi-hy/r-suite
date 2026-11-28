@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { HierarchicalNode, SpeechEntry } from '../engine/types'
 import { ATTACK_TYPES } from '../engine/types'
 import type { Summary } from '../engine/summary'
+import { STANDING_CLASS, STANDING_GLYPH, STANDING_HELP } from '../engine/summary'
 import { createEmptyNode, flattenTree, mapNode, removeNode } from '../engine/tree'
 import { caseSpeechName, nextSpeech, type Side } from '../engine/rounds'
 
@@ -18,7 +19,6 @@ interface RoundPanelProps {
   onCommit: (speeches: SpeechEntry[], coalesceKey?: string) => void
 }
 
-const GLYPH = { In: '+', Out: 'x', Undecided: '?' } as const
 
 export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, selectedId, through, onSetThrough, onSelect, onCommit }: RoundPanelProps) {
   const caseSpeech = caseSpeechName(domain, caseSide)
@@ -95,7 +95,7 @@ export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, sel
                   const f = summary.flags.get(node.id)
                   return (
                     <div key={node.id} className={`rp-speech-arg ${selectedId === node.id ? 'is-selected' : ''}`}>
-                      <span className={`rp-glyph ${f?.status === 'In' ? 'rp-in' : f?.status === 'Out' ? 'rp-out' : 'rp-dim'}`}>{f?.status ? GLYPH[f.status] : ' '}</span>
+                      <span className={`rp-glyph ${f?.state ? STANDING_CLASS[f.state] : 'rp-dim'}`} title={f?.state ? STANDING_HELP[f.state] : ''}>{f?.state ? STANDING_GLYPH[f.state] : ' '}</span>
                       <input
                         value={node.label}
                         aria-label="Argument"
