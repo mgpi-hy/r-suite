@@ -7,62 +7,8 @@ export type AggregationMode = 'And' | 'Or'
 export type WeighingDimension = 'Magnitude' | 'Probability' | 'Timeframe' | 'Reversibility'
 export type NodeRole = 'Ultimate' | 'Standard' | 'Structural' | 'Substantive' | 'Evidentiary' | 'Framing' | 'Procedural'
 
-export type NodeType =
-  | 'LdValue' | 'LdCriterion' | 'LdDefinition' | 'LdObservation'
-  | 'LdContention' | 'LdClaim' | 'LdWarrant' | 'LdEvidence' | 'LdImpact' | 'LdFramework'
-  | 'Claim' | 'Warrant' | 'Evidence' | 'Impact' | 'Framework' | 'Definition' | 'Observation'
-  | { Custom: string }
-
-// LD-specific types for display
-export const LD_NODE_TYPES: NodeType[] = [
-  'LdValue', 'LdCriterion', 'LdDefinition', 'LdObservation',
-  'LdContention', 'LdClaim', 'LdWarrant', 'LdEvidence', 'LdImpact', 'LdFramework',
-]
-
-export const NODE_TYPE_LABELS: Record<string, string> = {
-  LdValue: 'Value',
-  LdCriterion: 'Criterion',
-  LdDefinition: 'Definition',
-  LdObservation: 'Observation',
-  LdContention: 'Contention',
-  LdClaim: 'Claim',
-  LdWarrant: 'Warrant',
-  LdEvidence: 'Evidence',
-  LdImpact: 'Impact',
-  LdFramework: 'Framework',
-  Claim: 'Claim',
-  Warrant: 'Warrant',
-  Evidence: 'Evidence',
-  Impact: 'Impact',
-  Framework: 'Framework',
-  Definition: 'Definition',
-  Observation: 'Observation',
-}
-
-export const NODE_TYPE_COLORS: Record<string, string> = {
-  LdValue: 'var(--color-amber)',
-  LdCriterion: 'var(--color-amber)',
-  LdDefinition: 'var(--color-fg-dim)',
-  LdObservation: 'var(--color-fg-dim)',
-  LdContention: 'var(--color-cyan)',
-  LdClaim: 'var(--color-fg-bright)',
-  LdWarrant: 'var(--color-pine-bright)',
-  LdEvidence: 'var(--color-sage)',
-  LdImpact: 'var(--color-rust-bright)',
-  LdFramework: 'var(--color-amber)',
-}
-
-export function getNodeTypeLabel(t: NodeType | null): string {
-  if (!t) return 'untyped'
-  if (typeof t === 'string') return NODE_TYPE_LABELS[t] ?? t
-  return t.Custom
-}
-
-export function getNodeTypeColor(t: NodeType | null): string {
-  if (!t) return 'var(--color-fg-dim)'
-  if (typeof t === 'string') return NODE_TYPE_COLORS[t] ?? 'var(--color-fg)'
-  return 'var(--color-fg)'
-}
+export type { NodeType } from '../wasm/flowthrough_engine'
+import type { NodeType } from '../wasm/flowthrough_engine'
 
 export interface ImpactWeights {
   magnitude: number | null
@@ -147,11 +93,7 @@ export interface ConstraintViolation {
   description: string
 }
 
-export interface ParadigmPreset {
-  id: string
-  name: string
-  description: string
-}
+export type { ParadigmPreset } from '../wasm/flowthrough_engine'
 
 // ============================================================
 // Attack Relations (Phase C)
@@ -255,4 +197,43 @@ export interface Case {
   meta: CaseMetadata
   nodes: HierarchicalNode[]
   speeches?: SpeechEntry[]
+  logic?: CaseLogic
+}
+
+// ============================================================
+// Logic check (Zenith world-model-trajectories + Z3)
+// ============================================================
+
+export interface LogicSignature {
+  name: string
+  args: string[]
+  ret?: string
+  gloss?: string
+}
+
+/** The case's shared typed vocabulary. Formulas live on nodes (metadata.formula). */
+export interface LogicVocabulary {
+  sorts: string[]
+  preds: LogicSignature[]
+  funcs: LogicSignature[]
+}
+
+export interface LogicCheck {
+  /** Which formalization this check ran against; a mismatch means stale. */
+  irKey: string
+  status: 'consistent' | 'inconsistent' | 'unknown'
+  /** Minimal conflicts, as node ids. */
+  conflicts: string[][]
+  /** Cheapest set of arguments to give up (by entrenchment weight). */
+  repair: string[] | null
+  positions: number
+  message: string | null
+  checkedAt: string
+}
+
+export interface CaseLogic {
+  vocab: LogicVocabulary
+  check: LogicCheck | null
+  /** Feed solver conflicts to the argument engine as attacks. */
+  useAsAttacks: boolean
 }

@@ -1,10 +1,11 @@
 import type { HierarchicalNode } from './types'
+import { normalizeNodes } from './normalize'
 
 const API_URL = 'https://api.anthropic.com/v1/messages'
-const MODEL = 'claude-sonnet-4-20250514'
+const MODEL = 'claude-sonnet-5-5'
 
 function getApiKey(): string | null {
-  return localStorage.getItem('riposte_api_key')
+  try { return localStorage.getItem('riposte_api_key') } catch { return null }
 }
 
 export function setApiKey(key: string): void {
@@ -15,7 +16,7 @@ export function hasApiKey(): boolean {
   return !!getApiKey()
 }
 
-async function callClaude(system: string, userMessage: string): Promise<string> {
+async function callClaude(system: string, userMessage: string, maxTokens = 4096): Promise<string> {
   const key = getApiKey()
   if (!key) throw new Error('No API key configured. Set one in Settings.')
 
@@ -29,7 +30,7 @@ async function callClaude(system: string, userMessage: string): Promise<string> 
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       system,
       messages: [{ role: 'user', content: userMessage }],
     }),
@@ -41,7 +42,14 @@ async function callClaude(system: string, userMessage: string): Promise<string> 
   }
 
   const data = await resp.json()
-  return data.content[0].text
+  const text = (data.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('')
+  if (!text) throw new Error('Claude returned no text.')
+  return text
+}
+
+/** Plain completion, for prompts built elsewhere (the logic checker's formalization prompt). */
+export function completeText(system: string, userMessage: string, maxTokens = 8192): Promise<string> {
+  return callClaude(system, userMessage, maxTokens)
 }
 
 /**
@@ -55,17 +63,6 @@ function parseJsonResponse<T>(raw: string): T {
     cleaned = fenceMatch[1].trim()
   }
   return JSON.parse(cleaned) as T
-}
-
-/**
- * Recursively assign client-side UUIDs to nodes that lack them.
- */
-function ensureIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
-  return nodes.map((n) => ({
-    ...n,
-    id: n.id || crypto.randomUUID(),
-    children: n.children ? ensureIds(n.children) : [],
-  }))
 }
 
 /**
@@ -102,8 +99,7 @@ Respond with ONLY the JSON array. No explanation.`
 
   try {
     const raw = await callClaude(system, userMessage)
-    const parsed = parseJsonResponse<HierarchicalNode[]>(raw)
-    return ensureIds(parsed)
+    return normalizeNodes(parseJsonResponse<unknown>(raw), { freshIds: true })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     throw new Error(`Failed to extract arguments: ${msg}`)

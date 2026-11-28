@@ -1,354 +1,160 @@
-import { useState, useMemo, useCallback } from 'react'
-import type { HierarchicalNode, NodeStatus, WeakLink } from '../engine/types'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { HierarchicalNode, SpeechEntry } from '../engine/types'
+import type { Summary } from '../engine/summary'
+import { typeLabel } from '../engine/nodeTypes'
 
 interface DependencyGraphProps {
   nodes: HierarchicalNode[]
-  labeling: Record<string, NodeStatus>
-  weakLinks: WeakLink[]
-  deadNodes: string[]
+  speeches: SpeechEntry[]
+  domain: string
+  summary: Summary
   selectedId: string | null
   isWhatIfActive: boolean
   removedNodeIds: Set<string>
-  onSelect: (id: string | null) => void
-  onRemoveNode: (id: string) => void
+  onSelect: (id: string) => void
+  onToggleRemove: (id: string) => void
 }
 
-interface LayoutNode {
-  id: string
-  label: string
-  x: number
-  y: number
-  status: NodeStatus
-  isDead: boolean
-  isRemoved: boolean
-}
+const W = 168
+const H = 40
+const GAP_X = 18
+const GAP_Y = 46
 
-interface LayoutEdge {
-  fromId: string
-  toId: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
-  isWeak: boolean
-  isAttack: boolean
-  attackType?: string
-}
+interface Placed { node: HierarchicalNode; x: number; y: number }
 
-const NODE_W = 140
-const NODE_H = 32
-const H_GAP = 24
-const V_GAP = 48
-
-function truncateLabel(text: string, max: number): string {
-  if (text.length <= max) return text
-  return text.slice(0, max) + '...'
-}
-
-function computeLayout(
-  roots: HierarchicalNode[],
-  labeling: Record<string, NodeStatus>,
-  deadNodes: string[],
-  weakLinks: WeakLink[],
-  removedNodeIds: Set<string>,
-  isWhatIfActive: boolean,
-): { layoutNodes: LayoutNode[]; layoutEdges: LayoutEdge[] } {
-  const layoutNodes: LayoutNode[] = []
-  const layoutEdges: LayoutEdge[] = []
-  const positions = new Map<string, { x: number; y: number }>()
-  const depthCounts = new Map<number, number>()
-
-  function traverse(node: HierarchicalNode, depth: number, parentId: string | null) {
-    const count = depthCounts.get(depth) ?? 0
-    depthCounts.set(depth, count + 1)
-
-    const x = count * (NODE_W + H_GAP) + NODE_W / 2
-    const y = depth * (NODE_H + V_GAP) + NODE_H / 2 + 20
-
-    positions.set(node.id, { x, y })
-    layoutNodes.push({
-      id: node.id,
-      label: node.label || '(untitled)',
-      x,
-      y,
-      status: labeling[node.id] ?? 'Undecided',
-      isDead: deadNodes.includes(node.id),
-      isRemoved: isWhatIfActive && removedNodeIds.has(node.id),
-    })
-
-    if (parentId) {
-      const parentPos = positions.get(parentId)!
-      layoutEdges.push({
-        fromId: parentId,
-        toId: node.id,
-        x1: parentPos.x,
-        y1: parentPos.y + NODE_H / 2,
-        x2: x,
-        y2: y - NODE_H / 2,
-        isWeak: false,
-        isAttack: false,
-      })
+/**
+ * Tidy tree layout: leaves take consecutive columns, parents sit over the
+ * middle of their children, so support lines never cross. Speech arguments
+ * get their own forest to the right; attack edges cross over to their targets.
+ */
+function layout(roots: HierarchicalNode[], speeches: SpeechEntry[]) {
+  const placed = new Map<string, Placed>()
+  const support: [string, string][] = []
+  let column = 0
+  function place(node: HierarchicalNode, depth: number): number {
+    let x: number
+    if (!node.children.length) {
+      x = column++ * (W + GAP_X)
+    } else {
+      const xs = node.children.map(c => { support.push([node.id, c.id]); return place(c, depth + 1) })
+      x = (xs[0] + xs[xs.length - 1]) / 2
     }
-
-    for (const child of node.children) {
-      traverse(child, depth + 1, node.id)
-    }
+    placed.set(node.id, { node, x, y: depth * (H + GAP_Y) })
+    return x
   }
-
-  for (const root of roots) {
-    traverse(root, 0, null)
+  for (const r of roots) place(r, 0)
+  const speechCols: { title: string; x: number }[] = []
+  for (const s of speeches) {
+    if (!s.nodes.length) continue
+    column += 0.5
+    speechCols.push({ title: `${s.speech} · ${s.side}`, x: column * (W + GAP_X) })
+    for (const r of s.nodes) place(r, 1)
   }
-
-  for (const wl of weakLinks) {
-    const srcPos = positions.get(wl.source_id)
-    const tgtPos = positions.get(wl.target_id)
-    if (srcPos && tgtPos) {
-      layoutEdges.push({
-        fromId: wl.source_id,
-        toId: wl.target_id,
-        x1: srcPos.x,
-        y1: srcPos.y,
-        x2: tgtPos.x,
-        y2: tgtPos.y,
-        isWeak: true,
-        isAttack: false,
-      })
-    }
+  const attacks: [string, string, string][] = []
+  for (const p of placed.values()) {
+    const t = p.node.metadata.attacks
+    if (t && placed.has(t)) attacks.push([p.node.id, t, p.node.metadata.attack_type ?? 'Rebuttal'])
   }
-
-  // Extract attack edges from node metadata
-  function scanAttacks(node: HierarchicalNode) {
-    if (node.metadata?.attacks) {
-      const srcPos = positions.get(node.id)
-      const tgtPos = positions.get(node.metadata.attacks)
-      if (srcPos && tgtPos) {
-        layoutEdges.push({
-          fromId: node.id,
-          toId: node.metadata.attacks,
-          x1: srcPos.x,
-          y1: srcPos.y,
-          x2: tgtPos.x,
-          y2: tgtPos.y,
-          isWeak: false,
-          isAttack: true,
-          attackType: node.metadata.attack_type ?? 'Rebuttal',
-        })
-      }
-    }
-    for (const child of node.children) scanAttacks(child)
-  }
-  for (const root of roots) scanAttacks(root)
-
-  return { layoutNodes, layoutEdges }
+  const width = Math.max(...[...placed.values()].map(p => p.x + W), W)
+  const height = Math.max(...[...placed.values()].map(p => p.y + H), H)
+  return { placed, support, attacks, speechCols, width, height }
 }
 
-export function DependencyGraph({
-  nodes, labeling, weakLinks, deadNodes, selectedId,
-  isWhatIfActive, removedNodeIds,
-  onSelect, onRemoveNode,
-}: DependencyGraphProps) {
+export function DependencyGraph({ nodes, speeches, domain, summary, selectedId, isWhatIfActive, removedNodeIds, onSelect, onToggleRemove }: DependencyGraphProps) {
   const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
-  const [dragging, setDragging] = useState(false)
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+  const [pan, setPan] = useState({ x: 24, y: 40 })
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  const svg = useRef<SVGSVGElement>(null)
+  const g = useMemo(() => layout(nodes, speeches), [nodes, speeches])
+  const size = `${g.width}x${g.height}`
 
-  const { layoutNodes, layoutEdges } = useMemo(
-    () => computeLayout(nodes, labeling, deadNodes, weakLinks, removedNodeIds, isWhatIfActive),
-    [nodes, labeling, deadNodes, weakLinks, removedNodeIds, isWhatIfActive],
-  )
+  /** Scale the whole tree into view (never above 1:1), top-left aligned. */
+  const fit = useCallback(() => {
+    const el = svg.current
+    if (!el) return
+    const pad = 24
+    const [w, h] = size.split('x').map(Number)
+    const z = Math.min(1, (el.clientWidth - pad * 2) / w, (el.clientHeight - pad * 2 - 20) / h)
+    const zoomed = Math.max(0.25, z)
+    setZoom(zoomed)
+    setPan({ x: Math.max(pad, (el.clientWidth - w * zoomed) / 2), y: pad + 20 })
+  }, [size])
+  // Refit when the tree's shape changes, not on every edit.
+  useLayoutEffect(fit, [fit])
 
-  const maxX = layoutNodes.reduce((m, n) => Math.max(m, n.x + NODE_W / 2), 200)
-  const maxY = layoutNodes.reduce((m, n) => Math.max(m, n.y + NODE_H / 2), 200)
-  const svgWidth = maxX + 40
-  const svgHeight = maxY + 40
+  if (!g.placed.size) return <p className="rp-pad rp-dim">Nothing to draw yet.</p>
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button === 0) {
-      setDragging(true)
-      setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y })
-    }
-  }, [pan])
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (dragging) {
-      setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y })
-    }
-  }, [dragging, dragStart])
-
-  const handleMouseUp = useCallback(() => {
-    setDragging(false)
-  }, [])
-
-  const statusFill = (status: NodeStatus) => {
-    switch (status) {
-      case 'In': return 'var(--color-cyan)'
-      case 'Out': return 'var(--color-blood)'
-      default: return 'var(--color-fg-dim)'
-    }
+  const stroke = (id: string) => {
+    const f = summary.flags.get(id)
+    if (f?.removed) return 'var(--color-fg-dim)'
+    if (f?.keystone) return 'var(--color-amber)'
+    if (f?.status === 'Out') return 'var(--color-blood)'
+    if (f?.status === 'In') return 'var(--color-cyan)'
+    return 'var(--color-fg-dim)'
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border flex items-center justify-between">
-        <span>Dependency Graph</span>
-        <div className="flex gap-1">
-          <button
-            className="text-fg-dim hover:text-cyan border border-border px-1 font-mono text-[10px]"
-            onClick={() => setZoom(z => Math.min(z + 0.2, 3))}
-          >
-            [+]
-          </button>
-          <button
-            className="text-fg-dim hover:text-cyan border border-border px-1 font-mono text-[10px]"
-            onClick={() => setZoom(z => Math.max(z - 0.2, 0.2))}
-          >
-            [-]
-          </button>
-          <button
-            className="text-fg-dim hover:text-cyan border border-border px-1 font-mono text-[10px]"
-            onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }) }}
-          >
-            [1:1]
-          </button>
-        </div>
+    <div className="rp-graph">
+      <div className="rp-graph-tools">
+        <button type="button" onClick={() => setZoom(z => Math.min(z * 1.2, 3))}>[+]</button>
+        <button type="button" onClick={() => setZoom(z => Math.max(z / 1.2, 0.25))}>[-]</button>
+        <button type="button" onClick={fit}>[fit]</button>
+        <button type="button" onClick={() => { setZoom(1); setPan({ x: 24, y: 40 }) }}>[1:1]</button>
+        <span className="rp-dim">drag to pan · scroll to zoom · <span className="rp-in">─ support</span> · <span className="rp-out">╌ attack</span></span>
       </div>
-      <div
-        className="flex-1 overflow-hidden bg-bg cursor-grab"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+      <svg
+        ref={svg}
+        className="rp-graph-canvas"
+        onWheel={e => setZoom(z => Math.min(3, Math.max(0.25, z * (e.deltaY < 0 ? 1.1 : 0.9))))}
+        onPointerDown={e => { if (e.target === e.currentTarget) { drag.current = { x: e.clientX - pan.x, y: e.clientY - pan.y }; e.currentTarget.setPointerCapture(e.pointerId) } }}
+        onPointerMove={e => { if (drag.current) setPan({ x: e.clientX - drag.current.x, y: e.clientY - drag.current.y }) }}
+        onPointerUp={() => { drag.current = null }}
+        role="img"
+        aria-label="Dependency graph"
       >
-        {layoutNodes.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-xs text-fg-dim font-mono">
-            No nodes to visualize
-          </div>
-        ) : (
-          <svg
-            width="100%"
-            height="100%"
-            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transformOrigin: '0 0',
-            }}
-          >
-            <defs>
-              <marker id="attack-arrow" viewBox="0 0 10 10" refX="10" refY="5"
-                markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-blood)" />
-              </marker>
-            </defs>
-            {layoutEdges.map((edge, i) => (
-              <g key={`edge-${i}`}>
-                <line
-                  x1={edge.x1}
-                  y1={edge.y1}
-                  x2={edge.x2}
-                  y2={edge.y2}
-                  stroke={
-                    edge.isAttack ? 'var(--color-blood)'
-                    : edge.isWeak ? 'var(--color-rust)'
-                    : 'var(--color-border)'
-                  }
-                  strokeWidth={edge.isAttack ? 1.5 : 1}
-                  strokeDasharray={edge.isAttack ? '6 3' : edge.isWeak ? '4 2' : 'none'}
-                  markerEnd={edge.isAttack ? 'url(#attack-arrow)' : undefined}
-                />
-                {edge.isAttack && edge.attackType && (
-                  <text
-                    x={(edge.x1 + edge.x2) / 2}
-                    y={(edge.y1 + edge.y2) / 2 - 4}
-                    textAnchor="middle"
-                    fill="var(--color-blood)"
-                    fontSize={8}
-                    fontFamily="'JetBrains Mono', monospace"
-                  >
-                    {edge.attackType}
-                  </text>
-                )}
+        <defs>
+          <marker id="rp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0L10 5L0 10z" fill="var(--color-blood)" />
+          </marker>
+        </defs>
+        <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
+          {g.speechCols.map(c => (
+            <text key={c.title} x={c.x} y={-14} className="rp-graph-col">{c.title}</text>
+          ))}
+          {g.support.map(([a, b]) => {
+            const p = g.placed.get(a)!, c = g.placed.get(b)!
+            const midY = p.y + H + GAP_Y / 2
+            return <path key={`${a}-${b}`} d={`M${p.x + W / 2} ${p.y + H}V${midY}H${c.x + W / 2}V${c.y}`} fill="none" stroke="var(--color-border)" />
+          })}
+          {g.attacks.map(([a, b, type]) => {
+            const s = g.placed.get(a)!, t = g.placed.get(b)!
+            const x1 = s.x + W / 2, y1 = s.y, x2 = t.x + W / 2, y2 = t.y + H
+            return (
+              <g key={`atk-${a}`}>
+                <path d={`M${x1} ${y1}C${x1} ${y1 - 40} ${x2} ${y2 + 40} ${x2} ${y2}`} fill="none" stroke="var(--color-blood)" strokeDasharray="5 3" markerEnd="url(#rp-arrow)" />
+                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} className="rp-graph-edge">{type}</text>
               </g>
-            ))}
-
-            {layoutNodes.map(ln => {
-              const isSelected = selectedId === ln.id
-              return (
-                <g
-                  key={ln.id}
-                  opacity={ln.isDead ? 0.4 : ln.isRemoved ? 0.3 : 1}
-                  cursor="pointer"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onSelect(ln.id)
-                  }}
-                >
-                  <rect
-                    x={ln.x - NODE_W / 2}
-                    y={ln.y - NODE_H / 2}
-                    width={NODE_W}
-                    height={NODE_H}
-                    fill="var(--color-bg)"
-                    stroke={isSelected ? 'var(--color-cyan)' : ln.isRemoved ? 'var(--color-rust)' : 'var(--color-border)'}
-                    strokeWidth={isSelected ? 2 : 1}
-                    strokeDasharray={ln.isRemoved ? '4 2' : 'none'}
-                  />
-                  <rect
-                    x={ln.x - NODE_W / 2}
-                    y={ln.y - NODE_H / 2}
-                    width={3}
-                    height={NODE_H}
-                    fill={statusFill(ln.status)}
-                  />
-                  <text
-                    x={ln.x}
-                    y={ln.y + 1}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fill="var(--color-fg)"
-                    fontSize={10}
-                    fontFamily="'JetBrains Mono', monospace"
-                    textDecoration={ln.isRemoved ? 'line-through' : 'none'}
-                  >
-                    {truncateLabel(ln.label, 20)}
-                  </text>
-
-                  {/* What-If remove button */}
-                  {isWhatIfActive && !ln.isRemoved && isSelected && (
-                    <g
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onRemoveNode(ln.id)
-                      }}
-                      cursor="pointer"
-                    >
-                      <rect
-                        x={ln.x + NODE_W / 2 - 14}
-                        y={ln.y - NODE_H / 2 - 2}
-                        width={16}
-                        height={14}
-                        fill="var(--color-bg)"
-                        stroke="var(--color-blood)"
-                        strokeWidth={1}
-                      />
-                      <text
-                        x={ln.x + NODE_W / 2 - 6}
-                        y={ln.y - NODE_H / 2 + 7}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                        fill="var(--color-blood)"
-                        fontSize={8}
-                        fontFamily="'JetBrains Mono', monospace"
-                      >
-                        x
-                      </text>
-                    </g>
-                  )}
-                </g>
-              )
-            })}
-          </svg>
-        )}
-      </div>
+            )
+          })}
+          {[...g.placed.values()].map(({ node, x, y }) => {
+            const f = summary.flags.get(node.id)
+            const isSel = node.id === selectedId
+            const label = node.label || '(untitled)'
+            return (
+              <g key={node.id} transform={`translate(${x} ${y})`} className="rp-graph-node" opacity={f?.removed ? 0.35 : f?.dead ? 0.55 : 1}
+                onClick={() => onSelect(node.id)}
+                onDoubleClick={() => isWhatIfActive && onToggleRemove(node.id)}>
+                <title>{`${typeLabel(node, domain)}: ${label}${f?.status ? ` (${f.status})` : ''}${isWhatIfActive ? '\nDouble-click to cut/restore' : ''}`}</title>
+                <rect width={W} height={H} fill="var(--color-bg)" stroke={isSel ? 'var(--color-fg-bright)' : stroke(node.id)} strokeWidth={isSel ? 2 : 1}
+                  strokeDasharray={removedNodeIds.has(node.id) ? '4 3' : undefined} />
+                <rect width={4} height={H} fill={stroke(node.id)} />
+                <text x={10} y={15} className="rp-graph-type">{typeLabel(node, domain)}{f?.keystone ? ' · keystone' : ''}</text>
+                <text x={10} y={31} className="rp-graph-label">{label.length > 24 ? `${label.slice(0, 23)}…` : label}</text>
+              </g>
+            )
+          })}
+        </g>
+      </svg>
     </div>
   )
 }

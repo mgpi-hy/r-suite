@@ -1,60 +1,65 @@
-import { useState, useCallback, useRef } from 'react'
-import type { HierarchicalNode } from '../engine/types'
+import { useCallback, useRef, useState } from 'react'
 
-const MAX_HISTORY = 50
+const MAX_HISTORY = 100
+const COALESCE_MS = 1200
 
-export function useHistory(_initialNodes: HierarchicalNode[]) {
-  const [past, setPast] = useState<HierarchicalNode[][]>([])
-  const [future, setFuture] = useState<HierarchicalNode[][]>([])
-  const lastPushed = useRef<string>('')
+/**
+ * Undo/redo over whole snapshots. Typing into one field is coalesced into a
+ * single step (same key within COALESCE_MS); structural edits always get
+ * their own step. Call `reset` when switching documents so one case's
+ * history can never be applied to another.
+ */
+export function useHistory<T>() {
+  const past = useRef<T[]>([])
+  const future = useRef<T[]>([])
+  const last = useRef<{ key: string; at: number } | null>(null)
+  const [counts, setCounts] = useState({ undo: 0, redo: 0 })
+  const bump = () => setCounts({ undo: past.current.length, redo: future.current.length })
 
-  // Push state to past stack (for normal edits). Clears future.
-  const pushState = useCallback((nodes: HierarchicalNode[]) => {
-    const key = JSON.stringify(nodes.map(n => n.id))
-    if (key === lastPushed.current) return
-    lastPushed.current = key
-
-    setPast(prev => {
-      const next = [...prev, nodes]
-      if (next.length > MAX_HISTORY) next.shift()
-      return next
-    })
-    setFuture([])
+  const record = useCallback((snapshot: T, key?: string) => {
+    const now = Date.now()
+    const prev = last.current
+    last.current = key ? { key, at: now } : null
+    const hadFuture = future.current.length > 0
+    future.current = []
+    if (key && prev && prev.key === key && now - prev.at < COALESCE_MS) {
+      if (hadFuture) bump()
+      return
+    }
+    past.current = [...past.current, snapshot].slice(-MAX_HISTORY)
+    bump()
   }, [])
 
-  // Undo: pop from past, push current to future, return previous state
-  const undo = useCallback((currentNodes: HierarchicalNode[]): HierarchicalNode[] | null => {
-    if (past.length === 0) return null
-    const prev = past[past.length - 1]
-    setPast(p => p.slice(0, -1))
-    setFuture(f => {
-      const next = [...f, currentNodes]
-      if (next.length > MAX_HISTORY) next.shift()
-      return next
-    })
-    lastPushed.current = ''
+  const undo = useCallback((current: T): T | null => {
+    const prev = past.current.at(-1)
+    if (prev === undefined) return null
+    past.current = past.current.slice(0, -1)
+    future.current = [...future.current, current].slice(-MAX_HISTORY)
+    last.current = null
+    bump()
     return prev
-  }, [past])
+  }, [])
 
-  // Redo: pop from future, push current to past, return next state
-  const redo = useCallback((currentNodes: HierarchicalNode[]): HierarchicalNode[] | null => {
-    if (future.length === 0) return null
-    const next = future[future.length - 1]
-    setFuture(f => f.slice(0, -1))
-    setPast(p => {
-      const updated = [...p, currentNodes]
-      if (updated.length > MAX_HISTORY) updated.shift()
-      return updated
-    })
-    lastPushed.current = ''
+  const redo = useCallback((current: T): T | null => {
+    const next = future.current.at(-1)
+    if (next === undefined) return null
+    future.current = future.current.slice(0, -1)
+    past.current = [...past.current, current].slice(-MAX_HISTORY)
+    last.current = null
+    bump()
     return next
-  }, [future])
+  }, [])
+
+  const reset = useCallback(() => {
+    past.current = []
+    future.current = []
+    last.current = null
+    bump()
+  }, [])
 
   return {
-    pushState,
-    undo,
-    redo,
-    canUndo: past.length > 0,
-    canRedo: future.length > 0,
+    record, undo, redo, reset,
+    canUndo: counts.undo > 0,
+    canRedo: counts.redo > 0,
   }
 }

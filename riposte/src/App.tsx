@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TuiShell, TuiHeader } from './components/TuiShell'
 import { Outliner } from './components/Outliner'
 import { FlowView } from './components/FlowView'
@@ -6,640 +6,701 @@ import { DependencyGraph } from './components/DependencyGraph'
 import { NodeDetail } from './components/NodeDetail'
 import { AnalysisPanel } from './components/AnalysisPanel'
 import { Sidebar } from './components/Sidebar'
-import { useWhatIf, WhatIfToggle } from './components/WhatIfMode'
 import { ExportImport } from './components/ExportImport'
-import { SpeechPanel } from './components/SpeechPanel'
+import { RoundPanel } from './components/RoundPanel'
+import { LogicPanel } from './components/LogicPanel'
 import { BlockLibrary } from './components/BlockLibrary'
 import { ParadigmEditor } from './components/ParadigmEditor'
 import { Settings } from './components/Settings'
-import { getDomain } from './engine/domains'
+import { VerdictBar } from './components/VerdictBar'
+import { getAllDomains, getDomain } from './engine/domains'
 import { useHistory } from './hooks/useHistory'
-import { saveCustomParadigm, setParadigmCustom } from './engine/store'
+import { useAnalysis } from './hooks/useAnalysis'
 import {
-  initEngine,
-  isEngineReady,
-  loadTree,
-  evaluate,
-  listCases,
-  loadCase,
-  saveCase,
-  deleteCase as deleteCaseFromDb,
-  getParadigmsForDomain,
-  setParadigmById,
-  findNode,
-  updateNodeInTree,
-  createEmptyNode,
+  initEngine, listCases, loadCase, saveCase, deleteCase as deleteCaseFromDb,
+  getParadigmsForDomain, listCustomParadigms, saveCustomParadigm, analyze, applyParadigm,
+  findNode, updateNode, removeNode, flattenTree, createEmptyNode, mapNode,
 } from './engine/store'
-import type {
-  Case,
-  CaseMetadata,
-  HierarchicalNode,
-  EngineResult,
-  ParadigmPreset,
-  SpeechEntry,
-} from './engine/types'
+import { normalizeNodes, cloneNodes } from './engine/normalize'
+import { remapTypeToDomain, withDomainType } from './engine/nodeTypes'
+import { summarize, labelOf } from './engine/summary'
 import { createTemplateCase } from './engine/templateCase'
-
-function deepCloneWithNewIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
-  return nodes.map(n => ({
-    ...n,
-    id: crypto.randomUUID(),
-    children: deepCloneWithNewIds(n.children),
-  }))
-}
+import { caseToDocx, caseToJson, caseToMarkdown, download, slug } from './engine/exporters'
+import { issueReceipt } from './engine/receipt'
+import { activeConflicts } from './logic/wmt'
+import type { Case, CaseLogic, CaseMetadata, HierarchicalNode, ParadigmPreset, SpeechEntry } from './engine/types'
 
 type ActiveView = 'outline' | 'flow' | 'graph'
-type RightPanel = 'detail' | 'analysis' | 'speech' | 'blocks'
+type RightPanel = 'detail' | 'analysis' | 'round' | 'logic' | 'blocks'
+const VIEWS: ActiveView[] = ['outline', 'flow', 'graph']
+const PANELS: RightPanel[] = ['detail', 'analysis', 'round', 'logic', 'blocks']
+
+/** What undo/redo restores: everything the user edits inside a case. */
+interface Snapshot { nodes: HierarchicalNode[]; speeches: SpeechEntry[]; logic?: CaseLogic; domain: string; paradigm?: string }
+
+const snapshotOf = (c: Case): Snapshot => ({ nodes: c.nodes, speeches: c.speeches ?? [], logic: c.logic, domain: c.meta.domain, paradigm: c.meta.paradigm })
+const applySnapshot = (c: Case, s: Snapshot): Case => ({
+  ...c, nodes: s.nodes, speeches: s.speeches, logic: s.logic,
+  meta: { ...c.meta, domain: s.domain, paradigm: s.paradigm },
+})
+
+function newCase(title: string, side: string, domain: string): Case {
+  const def = getDomain(domain)
+  const nodes = def.defaultScaffold?.length ? cloneNodes(def.defaultScaffold) : [createEmptyNode()]
+  const now = new Date().toISOString()
+  return { meta: { id: crypto.randomUUID(), title, domain, side, createdAt: now, updatedAt: now }, nodes, speeches: [] }
+}
+
+function isTypingTarget(t: EventTarget | null) {
+  return t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+}
 
 function App() {
-  // Engine state
-  const [engineLoading, setEngineLoading] = useState(true)
-  const [engineError, setEngineError] = useState<string | null>(null)
-
-  // Case state
+  const [engineState, setEngineState] = useState<'loading' | 'ready' | string>('loading')
   const [currentCase, setCurrentCase] = useState<Case | null>(null)
+  const caseRef = useRef<Case | null>(null)
   const [caseList, setCaseList] = useState<CaseMetadata[]>([])
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
-
-  // View state
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<ActiveView>('outline')
   const [rightPanel, setRightPanel] = useState<RightPanel>('detail')
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return localStorage.getItem('riposte-sidebar') !== 'closed' } catch { return true }
+  })
+  const [customParadigms, setCustomParadigms] = useState<ParadigmPreset[]>([])
+  const [whatIf, setWhatIf] = useState(false)
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set())
+  const [throughSpeechId, setThroughSpeechId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'settings' | 'paradigm' | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  // Destructured: the callbacks are stable, the hook's object is not.
+  const { record, undo: historyUndo, redo: historyRedo, reset: resetHistory } = useHistory<Snapshot>()
 
-  // Engine output
-  const [engineResult, setEngineResult] = useState<EngineResult | null>(null)
-  const [paradigm, setParadigm] = useState<string>('tabula_rasa')
-  const [availableParadigms, setAvailableParadigms] = useState<ParadigmPreset[]>([])
-  const [showExport, setShowExport] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
-  const [showParadigmEditor, setShowParadigmEditor] = useState(false)
-
-  // What-If mode
-  const whatIf = useWhatIf(
-    currentCase?.nodes ?? [],
-    (filteredNodes) => {
-      if (!isEngineReady()) return null
-      try {
-        loadTree(filteredNodes, currentCase?.meta.id, currentCase?.meta.domain)
-        const result = evaluate()
-        setEngineResult(result)
-        return result
-      } catch {
-        return null
-      }
-    }
-  )
-
-  // Undo/redo history
-  const history = useHistory(currentCase?.nodes ?? [])
-
-  // Refs
   const outlineRef = useRef<HTMLDivElement>(null)
-  const detailRef = useRef<HTMLDivElement>(null)
-  const analysisRef = useRef<HTMLDivElement>(null)
-  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sideRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const panes = useMemo(() => [
+    { name: 'cases', ref: sideRef },
+    { name: 'editor', ref: outlineRef },
+    { name: 'panel', ref: panelRef },
+  ], [])
 
-  // ---- Derived: selected node ----
+  const domain = currentCase?.meta.domain ?? 'ld'
+  const paradigms = useMemo(
+    () => (engineState === 'ready' ? [...getParadigmsForDomain(domain), ...customParadigms] : []),
+    [engineState, domain, customParadigms],
+  )
+  const paradigm = currentCase?.meta.paradigm && paradigms.some(p => p.id === currentCase.meta.paradigm)
+    ? currentCase.meta.paradigm
+    : paradigms[0]?.id ?? 'tabula_rasa'
+  const activeRemoved = whatIf ? removed : EMPTY_SET
+  const speeches = useMemo(() => currentCase?.speeches ?? [], [currentCase?.speeches])
+  // Stored by id so deleting or undoing a speech can't shift it; a missing id means "all".
+  const throughIndex = throughSpeechId ? speeches.findIndex(s => s.id === throughSpeechId) : -1
+  const throughSpeech = throughIndex >= 0 ? throughIndex : null
+  const analysis = useAnalysis(engineState === 'ready' ? currentCase : null, paradigm, customParadigms, activeRemoved, throughSpeech)
+  const visibleSpeeches = useMemo(() => speeches.slice(0, throughSpeech === null ? undefined : throughSpeech + 1), [speeches, throughSpeech])
+  const summary = useMemo(
+    () => summarize(analysis.result, analysis.baseline, currentCase?.nodes ?? [], visibleSpeeches, activeRemoved),
+    [analysis.result, analysis.baseline, currentCase?.nodes, visibleSpeeches, activeRemoved],
+  )
   const selectedNode = useMemo(() => {
-    if (!currentCase || !selectedNodeId) return null
-    return findNode(currentCase.nodes, selectedNodeId)
-  }, [currentCase, selectedNodeId])
+    if (!currentCase || !selectedId) return null
+    return findNode(currentCase.nodes, selectedId) ?? speeches.map(s => findNode(s.nodes, selectedId)).find(Boolean) ?? null
+  }, [currentCase, selectedId, speeches])
 
-  // ---- Init engine ----
-  const bootEngine = useCallback(async () => {
-    setEngineLoading(true)
-    setEngineError(null)
-    try {
-      await initEngine()
-      setEngineLoading(false)
-    } catch (err: any) {
-      setEngineError(err?.message ?? 'Failed to initialize WASM engine')
-      setEngineLoading(false)
-    }
+  const flash = useCallback((text: string) => {
+    setNotice(text)
+    window.setTimeout(() => setNotice(n => (n === text ? null : n)), 3500)
   }, [])
 
-  useEffect(() => { bootEngine() }, [bootEngine])
+  // ---- Boot ----
+  const startEngine = useCallback(() => initEngine().then(
+    () => setEngineState('ready'),
+    err => setEngineState(err instanceof Error ? err.message : 'Failed to initialize the WASM engine'),
+  ), [])
+  useEffect(() => { void startEngine() }, [startEngine])
+  const bootEngine = () => { setEngineState('loading'); void startEngine() }
 
-  // ---- Load cases on engine ready ----
+  const openCase = useCallback((c: Case | null) => {
+    caseRef.current = c
+    setCurrentCase(c)
+    setSelectedId(null)
+    setWhatIf(false)
+    setRemoved(new Set())
+    setThroughSpeechId(null)
+    resetHistory()
+  }, [resetHistory])
+
   useEffect(() => {
-    if (engineLoading || engineError) return
-    async function boot() {
-      const cases = await listCases()
+    if (engineState !== 'ready') return
+    let cancelled = false
+    void (async () => {
+      const [cases, customs] = await Promise.all([listCases(), listCustomParadigms()])
+      if (cancelled) return
+      setCustomParadigms(customs)
       setCaseList(cases)
-      if (cases.length > 0) {
-        const first = await loadCase(cases[0].id)
-        if (first) {
-          setCurrentCase(first)
-          initParadigms(first.meta.domain, first.meta.paradigm)
-          return
-        }
-      }
-      // No cases: create template
+      const first = cases.length ? await loadCase(cases[0].id) : null
+      if (cancelled) return
+      if (first) { openCase(first); return }
       const template = createTemplateCase()
-      const newCase: Case = {
-        meta: {
-          id: crypto.randomUUID(),
-          title: template.title,
-          domain: 'ld',
-          side: 'aff',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-        nodes: template.nodes,
-      }
-      await saveCase(newCase)
-      setCurrentCase(newCase)
-      setCaseList([newCase.meta])
-      initParadigms('ld')
+      const c: Case = { ...newCase(template.title, 'aff', 'ld'), nodes: template.nodes }
+      await saveCase(c)
+      setCaseList([c.meta])
+      openCase(c)
+    })()
+    return () => { cancelled = true }
+  }, [engineState, openCase])
+
+  // ---- The one way to change a case ----
+  const commit = useCallback((fn: (c: Case) => Case, coalesceKey?: string) => {
+    const prev = caseRef.current
+    if (!prev) return
+    const next = fn(prev)
+    if (next === prev) return
+    if (next.nodes !== prev.nodes || next.speeches !== prev.speeches || next.logic !== prev.logic || next.meta.domain !== prev.meta.domain) {
+      record(snapshotOf(prev), coalesceKey)
     }
-    boot()
-  }, [engineLoading, engineError])
+    caseRef.current = next
+    setCurrentCase(next)
+  }, [record])
 
-  function initParadigms(domain: string, savedParadigm?: string) {
-    const paradigms = getParadigmsForDomain(domain)
-    setAvailableParadigms(paradigms)
-    const target = savedParadigm && paradigms.some(p => p.id === savedParadigm)
-      ? savedParadigm
-      : paradigms[0]?.id ?? 'tabula_rasa'
-    setParadigm(target)
-    setParadigmById(target)
-  }
+  const commitNodes = useCallback((nodes: HierarchicalNode[], key?: string) => commit(c => ({ ...c, nodes }), key), [commit])
+  const commitMeta = useCallback((meta: Partial<CaseMetadata>) => commit(c => ({ ...c, meta: { ...c.meta, ...meta } })), [commit])
 
-  // ---- Sync engine on node changes ----
-  useEffect(() => {
-    if (!currentCase || !isEngineReady()) return
-    if (syncTimerRef.current) clearTimeout(syncTimerRef.current)
-    syncTimerRef.current = setTimeout(() => {
-      try {
-        loadTree(currentCase.nodes, currentCase.meta.id, currentCase.meta.domain)
-        setEngineResult(evaluate())
-      } catch (err) {
-        console.error('Engine sync failed:', err)
-      }
-    }, 300)
-    return () => { if (syncTimerRef.current) clearTimeout(syncTimerRef.current) }
-  }, [currentCase?.nodes])
+  /** Update a node wherever it lives: the case outline or a speech. */
+  const updateAnyNode = useCallback((id: string, fn: (n: HierarchicalNode) => HierarchicalNode, key?: string) => {
+    commit(c => {
+      if (findNode(c.nodes, id)) return { ...c, nodes: mapNode(c.nodes, id, fn) }
+      if (!(c.speeches ?? []).some(s => findNode(s.nodes, id))) return c
+      return { ...c, speeches: (c.speeches ?? []).map(s => (findNode(s.nodes, id) ? { ...s, nodes: mapNode(s.nodes, id, fn) } : s)) }
+    }, key)
+  }, [commit])
 
-  // ---- Auto-save ----
+  const removeAnyNode = useCallback((id: string) => {
+    commit(c => {
+      const nodes = removeNode(c.nodes, id)
+      const speeches = (c.speeches ?? []).map(s => { const n = removeNode(s.nodes, id); return n === s.nodes ? s : { ...s, nodes: n } })
+      return nodes === c.nodes && speeches.every((s, i) => s === c.speeches?.[i]) ? c : { ...c, nodes, speeches }
+    })
+    setSelectedId(null)
+  }, [commit])
+
+  const undo = useCallback(() => {
+    const c = caseRef.current
+    if (!c) return false
+    const prev = historyUndo(snapshotOf(c))
+    if (!prev) return false
+    const next = applySnapshot(c, prev)
+    caseRef.current = next
+    setCurrentCase(next)
+    return true
+  }, [historyUndo])
+
+  const redo = useCallback(() => {
+    const c = caseRef.current
+    if (!c) return false
+    const nextSnap = historyRedo(snapshotOf(c))
+    if (!nextSnap) return false
+    const next = applySnapshot(c, nextSnap)
+    caseRef.current = next
+    setCurrentCase(next)
+    return true
+  }, [historyRedo])
+
+  // ---- Autosave (and keep the case list's title/side/time current) ----
   useEffect(() => {
     if (!currentCase) return
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(() => {
-      saveCase(currentCase).catch(err => console.error('Auto-save failed:', err))
-    }, 1000)
-    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current) }
-  }, [currentCase])
+    const timer = setTimeout(() => {
+      saveCase(currentCase)
+        .then(meta => setCaseList(list => [meta, ...list.filter(m => m.id !== meta.id)]))
+        .catch(err => flash(`Save failed: ${err instanceof Error ? err.message : String(err)}`))
+    }, 600)
+    return () => clearTimeout(timer)
+  }, [currentCase, flash])
 
-  // ---- Keyboard shortcuts ----
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (currentCase) saveCase(currentCase).catch(error => console.error('Save failed:', error))
-        return
-      }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
-      if (e.ctrlKey && e.key === '1') { e.preventDefault(); setActiveView('outline') }
-      if (e.ctrlKey && e.key === '2') { e.preventDefault(); setActiveView('flow') }
-      if (e.ctrlKey && e.key === '3') { e.preventDefault(); setActiveView('graph') }
-      if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault()
-        const prev = history.undo(currentCase?.nodes ?? [])
-        if (prev) setCurrentCase(c => c ? { ...c, nodes: prev } : c)
-      }
-      if (e.ctrlKey && e.shiftKey && e.key === 'Z') {
-        e.preventDefault()
-        const next = history.redo(currentCase?.nodes ?? [])
-        if (next) setCurrentCase(c => c ? { ...c, nodes: next } : c)
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [currentCase])
-
-  // ---- Handlers ----
-  const handleUpdateNodes = useCallback((nodes: HierarchicalNode[]) => {
-    setCurrentCase(prev => {
-      if (prev) history.pushState(prev.nodes)
-      return prev ? { ...prev, nodes } : prev
-    })
-  }, [history])
-
-  const handleNodeDetailUpdate = useCallback((update: Partial<HierarchicalNode>) => {
-    if (!selectedNodeId) return
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      return { ...prev, nodes: updateNodeInTree(prev.nodes, selectedNodeId, update) }
-    })
-  }, [selectedNodeId])
-
-  const handleSimulate = useCallback((nodeId: string) => {
-    // Activate What-If mode and remove the node
-    if (!whatIf.isWhatIfActive) whatIf.toggleWhatIf()
-    whatIf.removeNode(nodeId)
-  }, [whatIf])
-
+  // ---- Cases ----
   const handleSelectCase = useCallback(async (id: string) => {
+    if (id === caseRef.current?.meta.id) return
+    if (caseRef.current) await saveCase(caseRef.current)
     const loaded = await loadCase(id)
-    if (loaded) {
-      setCurrentCase(loaded)
-      setSelectedNodeId(null)
-      initParadigms(loaded.meta.domain, loaded.meta.paradigm)
-    }
-  }, [])
+    if (loaded) openCase(loaded)
+  }, [openCase])
 
-  const handleNewCase = useCallback(async (title: string, side: string, domain: string = 'ld') => {
-    const domainDef = getDomain(domain)
-    const scaffold = domainDef?.defaultScaffold
-    const nodes = scaffold && scaffold.length > 0
-      ? scaffold.map(n => ({ ...n, id: crypto.randomUUID(), children: deepCloneWithNewIds(n.children) }))
-      : [createEmptyNode(domainDef?.nodeTypes[0]?.id ?? null)]
-
-    const newCase: Case = {
-      meta: {
-        id: crypto.randomUUID(),
-        title,
-        domain,
-        side,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      nodes,
-    }
-    await saveCase(newCase)
-    setCurrentCase(newCase)
-    setSelectedNodeId(null)
-    setCaseList(await listCases())
-  }, [])
+  const handleNewCase = useCallback(async (title: string, side: string, dom: string) => {
+    if (caseRef.current) await saveCase(caseRef.current)
+    const c = newCase(title, side, dom)
+    const meta = await saveCase(c)
+    setCaseList(list => [meta, ...list])
+    openCase(c)
+  }, [openCase])
 
   const handleDeleteCase = useCallback(async (id: string) => {
+    const wasOpen = caseRef.current?.meta.id === id
+    // Close it first: unmounting the case cancels its pending autosave, which
+    // could otherwise write the deleted case back.
+    if (wasOpen) openCase(null)
     await deleteCaseFromDb(id)
     const cases = await listCases()
     setCaseList(cases)
-    if (currentCase?.meta.id === id) {
-      if (cases.length > 0) {
-        const first = await loadCase(cases[0].id)
-        if (first) { setCurrentCase(first); setSelectedNodeId(null); return }
+    if (wasOpen && cases.length) openCase(await loadCase(cases[0].id))
+  }, [openCase])
+
+  const handleImport = useCallback(async (imported: Case) => {
+    const clash = caseList.some(m => m.id === imported.meta.id)
+    const c = clash ? { ...imported, meta: { ...imported.meta, id: crypto.randomUUID(), title: `${imported.meta.title} (imported)` } } : imported
+    const meta = await saveCase(c)
+    setCaseList(list => [meta, ...list.filter(m => m.id !== meta.id)])
+    openCase(c)
+    flash(clash ? 'Imported as a copy; the original case was left alone.' : `Imported "${c.meta.title}".`)
+  }, [caseList, openCase, flash])
+
+  const handleChangeDomain = useCallback((next: string) => {
+    commit(c => {
+      if (c.meta.domain === next) return c
+      const remap = (nodes: HierarchicalNode[]): HierarchicalNode[] =>
+        nodes.map(n => ({ ...remapTypeToDomain(n, c.meta.domain, next), children: remap(n.children) }))
+      return {
+        ...c,
+        meta: { ...c.meta, domain: next, paradigm: undefined },
+        nodes: remap(c.nodes),
+        speeches: (c.speeches ?? []).map(s => ({ ...s, nodes: remap(s.nodes) })),
       }
-      setCurrentCase(null)
-      setSelectedNodeId(null)
-      setEngineResult(null)
-    }
-  }, [currentCase])
-
-  const handleSetParadigm = useCallback((id: string) => {
-    setParadigm(id)
-    setParadigmById(id)
-    // Persist paradigm to case metadata
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      return { ...prev, meta: { ...prev.meta, paradigm: id } }
     })
-    if (currentCase) {
-      try {
-        loadTree(currentCase.nodes, currentCase.meta.id, currentCase.meta.domain)
-        setEngineResult(evaluate())
-      } catch {}
-    }
-  }, [currentCase])
+  }, [commit])
 
-  // ---- Speech handlers ----
-  const handleAddSpeech = useCallback((speech: Omit<SpeechEntry, 'id' | 'timestamp'>) => {
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      const entry: SpeechEntry = {
-        ...speech,
-        id: crypto.randomUUID(),
-        timestamp: new Date().toISOString(),
+  // ---- What-If ----
+  const toggleWhatIf = useCallback((on?: boolean) => {
+    setWhatIf(w => {
+      const next = on ?? !w
+      if (!next) setRemoved(new Set())
+      return next
+    })
+  }, [])
+  const toggleRemove = useCallback((id: string) => {
+    setWhatIf(true)
+    setRemoved(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  // ---- Exports ----
+  /**
+   * A receipt must describe exactly the content it digests, so it gets its
+   * own analysis: the whole case, every speech, the current formulas, under
+   * the paradigm the engine actually accepted.
+   */
+  const makeReceipt = useCallback(async () => {
+    const c = caseRef.current
+    if (!c) return null
+    const applied = applyParadigm(paradigm, customParadigms) ? paradigm : (applyParadigm('tabula_rasa'), 'tabula_rasa')
+    const all = c.speeches ?? []
+    const result = analyze({ caseId: c.meta.id, domain: c.meta.domain, nodes: c.nodes, speeches: all, conflicts: activeConflicts(c) })
+    const s = summarize(result, result, c.nodes, all, EMPTY_SET)
+    return issueReceipt(c, result, applied, s.keystone ? labelOf(c.nodes, all, s.keystone.node_id) : null)
+  }, [paradigm, customParadigms])
+
+  const exportAs = useCallback(async (format: 'md' | 'json' | 'docx' | 'receipt') => {
+    const c = caseRef.current
+    if (!c) return 'No case open.'
+    const name = slug(c.meta.title)
+    if (format === 'docx') { download(await caseToDocx(c), `${name}.docx`); return `Saved ${name}.docx` }
+    const receipt = await makeReceipt()
+    if (format === 'receipt') {
+      if (!receipt) return 'No analysis yet.'
+      download(JSON.stringify(receipt, null, 2), `${name}.receipt.json`, 'application/json')
+      return `Receipt ${receipt.case.digest.slice(0, 19)}…`
+    }
+    if (format === 'md') { download(caseToMarkdown(c, analysis.baseline?.labeling, receipt), `${name}.md`, 'text/markdown'); return `Saved ${name}.md` }
+    download(caseToJson(c, receipt), `${name}.json`, 'application/json')
+    return `Saved ${name}.json (with receipt)`
+  }, [makeReceipt, analysis.baseline])
+
+  // ---- Keyboard ----
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const mod = e.metaKey || e.ctrlKey
+      const target = e.target as HTMLElement | null
+      const inDialog = !!target?.closest('dialog, [role="dialog"]')
+      const inCommand = target?.id === 'project-command'
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (caseRef.current) void saveCase(caseRef.current).then(() => flash('Saved.'))
+        return
       }
-      return { ...prev, speeches: [...(prev.speeches ?? []), entry] }
-    })
-  }, [])
-
-  const handleDeleteSpeech = useCallback((id: string) => {
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      return { ...prev, speeches: (prev.speeches ?? []).filter(s => s.id !== id) }
-    })
-  }, [])
-
-  // ---- Domain switch ----
-  const handleChangeDomain = useCallback((domain: string) => {
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      return { ...prev, meta: { ...prev.meta, domain } }
-    })
-    initParadigms(domain)
-  }, [])
-
-  // ---- Block insert ----
-  const handleInsertBlock = useCallback((blockNodes: HierarchicalNode[]) => {
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      if (selectedNodeId) {
-        // Insert as children of selected node
-        return {
-          ...prev,
-          nodes: updateNodeInTree(prev.nodes, selectedNodeId, {
-            children: [
-              ...(findNode(prev.nodes, selectedNodeId)?.children ?? []),
-              ...blockNodes,
-            ],
-          } as any),
+      const isUndo = mod && e.key.toLowerCase() === 'z' && !e.shiftKey
+      const isRedo = (mod && e.key.toLowerCase() === 'z' && e.shiftKey) || (e.ctrlKey && e.key.toLowerCase() === 'y')
+      if ((isUndo || isRedo) && !inDialog && !inCommand && target?.tagName !== 'TEXTAREA') {
+        e.preventDefault()
+        if (isUndo && whatIf && removed.size) {
+          setRemoved(prev => new Set([...prev].slice(0, -1)))
+          return
         }
+        if (!(isUndo ? undo() : redo())) flash(isUndo ? 'Nothing to undo.' : 'Nothing to redo.')
+        return
       }
-      // Insert as root siblings
-      return { ...prev, nodes: [...prev.nodes, ...blockNodes] }
-    })
-  }, [selectedNodeId])
+      if (e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
+        e.preventDefault()
+        setActiveView(VIEWS[Number(e.key) - 1])
+        return
+      }
+      if (e.altKey && /^Digit[1-5]$/.test(e.code)) {
+        e.preventDefault()
+        setRightPanel(PANELS[Number(e.code.slice(5)) - 1])
+        return
+      }
+      if (e.key === 'Escape' && whatIf && !isTypingTarget(target) && !inDialog) {
+        toggleWhatIf(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo, redo, whatIf, removed, toggleWhatIf, flash])
 
-  // ---- Loading / Error ----
-  if (engineLoading) {
+  // ---- Command line ----
+  const onCommand = useCallback((raw: string): string | null | undefined => {
+    const [verb, ...rest] = raw.trim().split(/\s+/)
+    const arg = rest.join(' ')
+    const c = caseRef.current
+    switch (verb.toLowerCase()) {
+      case 'cases':
+        return caseList.map((m, i) => `${String(i + 1).padStart(2)}  ${m.id === c?.meta.id ? '>' : ' '} ${m.title}  (${m.side})`).join('\n') || 'No cases.'
+      case 'open': {
+        const n = Number(arg)
+        const hit = Number.isInteger(n) && n >= 1 ? caseList[n - 1] : caseList.find(m => m.title.toLowerCase().includes(arg.toLowerCase()))
+        if (!hit) return `No case matches "${arg}". Type cases.`
+        void handleSelectCase(hit.id)
+        return `Opened ${hit.title}`
+      }
+      case 'new':
+        if (!arg) return 'Usage: new <title>'
+        void handleNewCase(arg, c?.meta.side ?? 'aff', c?.meta.domain ?? 'ld')
+        return `Created ${arg}`
+      case 'rename':
+        if (!arg || !c) return 'Usage: rename <title>'
+        commitMeta({ title: arg })
+        return `Renamed to ${arg}`
+      case 'side':
+        if (!['aff', 'neg'].includes(arg)) return 'Usage: side aff|neg'
+        commitMeta({ side: arg })
+        return `Side: ${arg}`
+      case 'domain': {
+        const d = getAllDomains().find(x => x.id === arg || x.name.toLowerCase().startsWith(arg.toLowerCase()))
+        if (!arg || !d) return `Domains: ${getAllDomains().map(x => x.id).join(', ')}`
+        handleChangeDomain(d.id)
+        return `Domain: ${d.name}`
+      }
+      case 'paradigm': {
+        const p = paradigms.find(x => x.id === arg || x.name.toLowerCase().startsWith(arg.toLowerCase()))
+        if (!arg || !p) return `Paradigms: ${paradigms.map(x => x.id).join(', ')}`
+        commitMeta({ paradigm: p.id })
+        return `Paradigm: ${p.name}`
+      }
+      case 'view':
+        if (!VIEWS.includes(arg as ActiveView)) return 'Usage: view outline|flow|graph'
+        setActiveView(arg as ActiveView)
+        return null
+      case 'panel':
+        if (!PANELS.includes(arg as RightPanel)) return `Usage: panel ${PANELS.join('|')}`
+        setRightPanel(arg as RightPanel)
+        return null
+      case 'whatif':
+        toggleWhatIf()
+        return whatIf ? 'What-If off.' : 'What-If on: cut arguments with Alt+R or [cut].'
+      case 'keystone': {
+        if (!c || !summary.keystone) return 'No keystone yet.'
+        setSelectedId(summary.keystone.node_id)
+        return `${labelOf(c.nodes, speeches, summary.keystone.node_id)}: ${summary.keystone.description}`
+      }
+      case 'status': {
+        const k = summary.counts
+        return `${k.total} arguments · ${k.in} in · ${k.out} out · ${k.undecided} undecided · ${k.weak} weak · ${k.dead} dead`
+      }
+      case 'find': {
+        if (!c || !arg) return 'Usage: find <text>'
+        const hit = flattenTree(c.nodes).find(r => r.node.label.toLowerCase().includes(arg.toLowerCase()))
+        if (!hit) return `Nothing matches "${arg}".`
+        setSelectedId(hit.node.id)
+        setActiveView('outline')
+        return hit.node.label
+      }
+      case 'undo': return undo() ? null : 'Nothing to undo.'
+      case 'redo': return redo() ? null : 'Nothing to redo.'
+      case 'export': {
+        const f = (arg || 'json') as 'md' | 'json' | 'docx' | 'receipt'
+        if (!['md', 'json', 'docx', 'receipt'].includes(f)) return 'Usage: export md|json|docx|receipt'
+        void exportAs(f).then(flash)
+        return null
+      }
+      case 'import':
+        setDialog('export')
+        return null
+      default:
+        return undefined
+    }
+  }, [caseList, commitMeta, exportAs, flash, handleChangeDomain, handleNewCase, handleSelectCase, paradigms, redo, speeches, summary, toggleWhatIf, undo, whatIf])
+
+  // ---- Render ----
+  if (engineState === 'loading') {
+    return <div className="rp-boot">riposte: starting the flowthrough engine…</div>
+  }
+  if (engineState !== 'ready') {
     return (
-      <div className="flex items-center justify-center h-screen bg-bg text-fg-dim text-sm">
-        Initializing engine...
+      <div className="rp-boot rp-out">
+        <p>The argument engine failed to start: {engineState}</p>
+        <button type="button" className="rp-btn" onClick={bootEngine}>[retry]</button>
       </div>
     )
   }
 
-  if (engineError) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen bg-bg text-blood text-sm gap-4">
-        <div>Engine failed: {engineError}</div>
-        <button
-          onClick={bootEngine}
-          className="px-4 py-1.5 border border-border text-fg text-xs uppercase tracking-wider hover:border-cyan hover:text-cyan cursor-pointer"
-        >
-          Retry
-        </button>
-      </div>
-    )
+  const flowProps = currentCase && {
+    nodes: currentCase.nodes,
+    speeches: visibleSpeeches,
+    domain,
+    summary,
+    selectedId,
+    isWhatIfActive: whatIf,
+    removedNodeIds: removed,
+    onSelect: setSelectedId,
+    onToggleRemove: toggleRemove,
   }
-
-  const labeling = engineResult?.labeling ?? {}
-  const deadNodes = engineResult?.dead_nodes ?? []
-  const weakLinks = engineResult?.weak_links ?? []
 
   return (
-    <div className="project-app bg-bg text-fg">
-      {/* Header: view tabs */}
+    <div className="project-app rp-app">
       <TuiHeader appName="riposte">
-        <nav className="flex">
-          {(['outline', 'flow', 'graph'] as const).map((v, i) => (
-            <button
-              key={v}
-              onClick={() => setActiveView(v)}
-              className={`px-3 py-2 text-[11px] uppercase tracking-widest border-r border-border cursor-pointer transition-colors ${
-                activeView === v
-                  ? 'bg-border text-cyan font-semibold'
-                  : 'text-fg-dim hover:text-cyan'
-              }`}
-            >
-              {v}
-              <span className="text-[9px] ml-2 opacity-50">^{i + 1}</span>
+        <nav className="rp-tabs" aria-label="View">
+          {VIEWS.map((v, i) => (
+            <button key={v} type="button" aria-pressed={activeView === v} onClick={() => setActiveView(v)}>
+              {v}<kbd>^{i + 1}</kbd>
             </button>
           ))}
         </nav>
-        <div className="flex-1" />
-        <WhatIfToggle
-          isActive={whatIf.isWhatIfActive}
-          removedCount={whatIf.removedNodeIds.size}
-          onToggle={whatIf.toggleWhatIf}
-          onRestoreAll={whatIf.restoreAll}
-        />
-        <button
-          onClick={() => setShowExport(true)}
-          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer uppercase tracking-wider"
-        >
-          export
-        </button>
-        <button
-          onClick={() => setShowSettings(true)}
-          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer uppercase tracking-wider"
-        >
-          settings
-        </button>
-        <button
-          onClick={() => setSidebarCollapsed(c => !c)}
-          className="px-3 py-2 text-[11px] text-fg-dim hover:text-cyan cursor-pointer"
-        >
-          {sidebarCollapsed ? '>' : '<'} cases
-        </button>
+        <div className="rp-header-actions">
+          <button type="button" aria-pressed={whatIf} className={whatIf ? 'rp-warn' : ''} onClick={() => toggleWhatIf()} title="Cut arguments and watch what falls">
+            what-if{whatIf && removed.size > 0 ? ` (${removed.size})` : ''}
+          </button>
+          <button type="button" onClick={() => setDialog('export')}>export</button>
+          <button type="button" onClick={() => setDialog('settings')}>settings</button>
+          <button type="button" aria-pressed={sidebarOpen} onClick={() => setSidebarOpen(o => {
+            try { localStorage.setItem('riposte-sidebar', o ? 'closed' : 'open') } catch { /* optional */ }
+            return !o
+          })}>cases</button>
+        </div>
       </TuiHeader>
 
-      {/* Main: sidebar + content + right panel */}
-      <main
-        className="riposte-workspace flex-1 min-h-0 overflow-hidden"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: sidebarCollapsed ? '0px 1fr 300px' : '220px 1fr 300px',
-        }}
-      >
-        {/* Sidebar */}
-        <div className={`riposte-sidebar border-r border-border overflow-hidden ${sidebarCollapsed ? 'w-0' : 'w-[220px]'}`}
-          style={{ transition: 'width 0.15s' }}
-        >
-          {!sidebarCollapsed && (
+      <main className={`rp-workspace ${sidebarOpen ? '' : 'no-sidebar'}`}>
+        {sidebarOpen && (
+          <aside className="rp-sidebar" ref={sideRef} tabIndex={-1} aria-label="Cases">
             <Sidebar
               cases={caseList}
               currentCaseId={currentCase?.meta.id ?? null}
-              currentDomain={currentCase?.meta.domain ?? 'ld'}
-              paradigm={paradigm}
-              paradigms={availableParadigms}
-              onSelectCase={handleSelectCase}
-              onNewCase={handleNewCase}
-              onDeleteCase={handleDeleteCase}
-              onSetParadigm={handleSetParadigm}
-              onChangeDomain={handleChangeDomain}
-              onOpenParadigmEditor={() => setShowParadigmEditor(true)}
-              collapsed={sidebarCollapsed}
-              onToggleCollapse={() => setSidebarCollapsed(c => !c)}
+              defaultDomain={domain}
+              onSelectCase={id => void handleSelectCase(id)}
+              onNewCase={(t, s, d) => void handleNewCase(t, s, d)}
+              onDeleteCase={id => void handleDeleteCase(id)}
             />
-          )}
-        </div>
+          </aside>
+        )}
 
-        {/* Main view */}
-        <div
-          ref={outlineRef}
-          tabIndex={-1}
-          className="riposte-editor overflow-auto border-r border-border outline-none"
-        >
+        <section className="rp-editor" ref={outlineRef} tabIndex={-1} aria-label="Editor">
           {currentCase ? (
             <>
-              {activeView === 'outline' && (
-                <Outliner
-                  nodes={currentCase.nodes}
-                  labeling={labeling}
-                  deadNodes={deadNodes}
-                  weakLinks={weakLinks}
-                  selectedId={selectedNodeId}
-                  domain={currentCase.meta.domain}
-                  isWhatIfActive={whatIf.isWhatIfActive}
-                  removedNodeIds={whatIf.removedNodeIds}
-                  onSelect={setSelectedNodeId}
-                  onUpdateNodes={handleUpdateNodes}
-                  onRemoveNode={whatIf.removeNode}
+              <div className="rp-casebar">
+                <input
+                  className="rp-title"
+                  value={currentCase.meta.title}
+                  aria-label="Case title"
+                  onChange={e => commitMeta({ title: e.target.value })}
+                  onBlur={e => { if (!e.target.value.trim()) commitMeta({ title: 'Untitled case' }) }}
                 />
-              )}
-              {activeView === 'flow' && (
-                <FlowView
-                  nodes={currentCase.nodes}
-                  labeling={labeling}
-                  weakLinks={weakLinks}
-                  deadNodes={deadNodes}
-                  selectedId={selectedNodeId}
-                  isWhatIfActive={whatIf.isWhatIfActive}
-                  removedNodeIds={whatIf.removedNodeIds}
-                  onSelect={setSelectedNodeId}
-                  onRemoveNode={whatIf.removeNode}
-                />
-              )}
-              {activeView === 'graph' && (
-                <DependencyGraph
-                  nodes={currentCase.nodes}
-                  labeling={labeling}
-                  weakLinks={weakLinks}
-                  deadNodes={deadNodes}
-                  selectedId={selectedNodeId}
-                  isWhatIfActive={whatIf.isWhatIfActive}
-                  removedNodeIds={whatIf.removedNodeIds}
-                  onSelect={setSelectedNodeId}
-                  onRemoveNode={whatIf.removeNode}
-                />
-              )}
+                <div className="rp-casebar-controls">
+                  <button type="button" className={currentCase.meta.side === 'aff' ? 'rp-in' : 'rp-out'}
+                    onClick={() => commitMeta({ side: currentCase.meta.side === 'aff' ? 'neg' : 'aff' })}
+                    title="Switch side">
+                    [{currentCase.meta.side}]
+                  </button>
+                  <select aria-label="Format" value={domain} onChange={e => handleChangeDomain(e.target.value)}>
+                    {getAllDomains().map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                  <select aria-label="Paradigm" value={paradigm} onChange={e => {
+                    if (e.target.value === '__new') setDialog('paradigm')
+                    else commitMeta({ paradigm: e.target.value })
+                  }}>
+                    {paradigms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    <option value="__new">+ custom paradigm…</option>
+                  </select>
+                </div>
+              </div>
+
+              <VerdictBar
+                nodes={currentCase.nodes}
+                speeches={visibleSpeeches}
+                summary={summary}
+                whatIf={whatIf}
+                error={analysis.error}
+                paradigmRejected={analysis.paradigmRejected}
+                computationMs={analysis.result?.computation_ms ?? null}
+                throughLabel={throughSpeech === null ? null : speeches[throughSpeech]?.speech ?? null}
+                onSelect={id => { setSelectedId(id); setActiveView('outline') }}
+                onCutKeystone={id => toggleRemove(id)}
+                onExitWhatIf={() => toggleWhatIf(false)}
+                onRestoreAll={() => setRemoved(new Set())}
+              />
+
+              <div className="rp-view">
+                {activeView === 'outline' && flowProps && (
+                  <Outliner {...flowProps} onCommit={commitNodes} />
+                )}
+                {activeView === 'flow' && flowProps && <FlowView {...flowProps} />}
+                {activeView === 'graph' && flowProps && <DependencyGraph {...flowProps} />}
+              </div>
             </>
           ) : (
-            <div className="flex items-center justify-center h-full text-fg-dim text-xs">
-              No case loaded. Create one from the sidebar.
+            <div className="rp-empty">
+              <p>No case open.</p>
+              <button type="button" className="rp-btn" onClick={() => void handleNewCase('Untitled case', 'aff', 'ld')}>[+] new case</button>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Right panel */}
-        <div className="flex flex-col overflow-hidden">
-          <div className="flex border-b border-border shrink-0">
-            {(['detail', 'analysis', 'speech', 'blocks'] as const).map(tab => (
-              <button
-                key={tab}
-                onClick={() => setRightPanel(tab)}
-                className={`flex-1 py-1.5 text-[11px] uppercase tracking-widest border-r border-border cursor-pointer transition-colors ${
-                  rightPanel === tab
-                    ? 'bg-border text-cyan font-semibold'
-                    : 'text-fg-dim hover:text-cyan'
-                }`}
-              >
-                {tab}
+        <aside className="rp-panel" ref={panelRef} tabIndex={-1} aria-label="Panel">
+          <nav className="rp-panel-tabs" aria-label="Panel">
+            {PANELS.map((p, i) => (
+              <button key={p} type="button" aria-pressed={rightPanel === p} onClick={() => setRightPanel(p)} title={`Alt+${i + 1}`}>
+                {p}
               </button>
             ))}
-          </div>
-
-          {rightPanel === 'detail' && (
-            <div ref={detailRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
+          </nav>
+          <div className="rp-panel-body">
+            {rightPanel === 'detail' && (
               <NodeDetail
                 node={selectedNode}
-                allNodes={currentCase?.nodes ?? []}
-                domain={currentCase?.meta.domain}
-                onUpdate={handleNodeDetailUpdate}
+                caseNodes={currentCase?.nodes ?? []}
+                speeches={speeches}
+                domain={domain}
+                flags={selectedNode ? summary.flags.get(selectedNode.id) ?? null : null}
+                onUpdate={(update, key) => selectedNode && updateAnyNode(selectedNode.id, n => ({ ...n, ...update }), key)}
+                onSetType={typeId => selectedNode && (selectedNode.metadata.domain_type ?? null) !== typeId && updateAnyNode(selectedNode.id, n => withDomainType(n, typeId))}
+                onDelete={() => selectedNode && removeAnyNode(selectedNode.id)}
+                onSelect={setSelectedId}
               />
-            </div>
-          )}
-
-          {rightPanel === 'analysis' && (
-            <div ref={analysisRef} tabIndex={-1} className="flex-1 overflow-auto outline-none">
+            )}
+            {rightPanel === 'analysis' && (
               <AnalysisPanel
-                result={engineResult}
+                key={currentCase?.meta.id}
+                result={analysis.result}
+                summary={summary}
                 nodes={currentCase?.nodes ?? []}
-                selectedId={selectedNodeId}
-                onSelect={setSelectedNodeId}
-                onSimulate={handleSimulate}
-                onUpdateNodes={handleUpdateNodes}
+                speeches={visibleSpeeches}
+                onSelect={setSelectedId}
+                onCut={toggleRemove}
+                onAcceptAttack={(source, target, type) => updateAnyNode(source, n => ({
+                  ...n, metadata: { ...n.metadata, attacks: target, attack_type: type, attack_origin: 'ai-suggested, accepted' },
+                }))}
               />
-            </div>
-          )}
-
-          {rightPanel === 'speech' && (
-            <div className="flex-1 overflow-auto outline-none">
-              <SpeechPanel
-                speeches={currentCase?.speeches ?? []}
-                onAddSpeech={handleAddSpeech}
-                onDeleteSpeech={handleDeleteSpeech}
-                selectedId={selectedNodeId}
-                onSelect={setSelectedNodeId}
+            )}
+            {rightPanel === 'round' && currentCase && (
+              <RoundPanel
+                key={currentCase.meta.id}
+                speeches={speeches}
+                caseNodes={currentCase.nodes}
+                caseSide={currentCase.meta.side}
+                domain={domain}
+                summary={summary}
+                selectedId={selectedId}
+                through={throughSpeech}
+                onSetThrough={i => setThroughSpeechId(i === null ? null : speeches[i]?.id ?? null)}
+                onSelect={setSelectedId}
+                onCommit={(next, key) => commit(c => ({ ...c, speeches: next }), key)}
               />
-            </div>
-          )}
-
-          {rightPanel === 'blocks' && (
-            <div className="flex-1 overflow-auto outline-none">
-              <BlockLibrary
-                domain={currentCase?.meta.domain ?? 'ld'}
+            )}
+            {rightPanel === 'logic' && currentCase && (
+              <LogicPanel
+                key={currentCase.meta.id}
+                currentCase={currentCase}
                 selectedNode={selectedNode}
-                allNodes={currentCase?.nodes ?? []}
-                onInsertBlock={handleInsertBlock}
+                onSelect={setSelectedId}
+                onCommit={commit}
               />
-            </div>
-          )}
-        </div>
+            )}
+            {rightPanel === 'blocks' && (
+              <BlockLibrary
+                domain={domain}
+                selectedNode={selectedNode}
+                onInsertBlock={block => {
+                  const copy = cloneNodes(normalizeNodes(block))
+                  commit(c => (selectedId && findNode(c.nodes, selectedId)
+                    ? { ...c, nodes: updateNode(c.nodes, selectedId, { children: [...(findNode(c.nodes, selectedId)?.children ?? []), ...copy] }) }
+                    : { ...c, nodes: [...c.nodes, ...copy] }))
+                  flash(`Inserted ${copy.length} block${copy.length === 1 ? '' : 's'}.`)
+                }}
+              />
+            )}
+          </div>
+        </aside>
       </main>
+
+      {notice && <div className="rp-notice" role="status">{notice}</div>}
 
       <TuiShell
         appName="riposte"
-        panes={[
-          { name: 'outline', ref: outlineRef as any },
-          { name: 'detail', ref: detailRef as any },
-          { name: 'analysis', ref: analysisRef as any },
+        panes={panes}
+        onCommand={onCommand}
+        commandHelp="cases · open <n|title> · new <title> · rename <title> · side aff|neg · domain <id> · paradigm <id> · view outline|flow|graph · panel <name> · find <text> · keystone · status · whatif · undo · redo · export md|json|docx|receipt · import"
+        shortcuts={[
+          {
+            category: 'Outline',
+            items: [
+              { keys: ['Up', 'Down'], description: 'Previous / next argument' },
+              { keys: ['Enter'], description: 'New argument below (same type)' },
+              { keys: ['Shift+Enter'], description: 'New supporting argument (child)' },
+              { keys: ['Tab', 'Shift+Tab'], description: 'Nest under the one above / un-nest' },
+              { keys: ['/'], description: 'At the start of a line: pick a type' },
+              { keys: ['Alt+Up/Down'], description: 'Move among siblings' },
+              { keys: ['Ctrl+.'], description: 'Fold / unfold' },
+              { keys: ['Backspace'], description: 'On an empty line: delete it' },
+              { keys: ['Ctrl+Shift+Backspace'], description: 'Delete with everything under it' },
+              { keys: ['Esc'], description: 'Leave the line (single-key shortcuts work again)' },
+            ],
+          },
+          {
+            category: 'Riposte',
+            items: [
+              { keys: ['Ctrl+1/2/3'], description: 'Outline / flow / graph' },
+              { keys: ['Alt+1…5'], description: 'Detail / analysis / round / logic / blocks' },
+              { keys: ['Ctrl+Z', 'Ctrl+Shift+Z'], description: 'Undo / redo (per case)' },
+              { keys: ['Alt+R'], description: 'What-If: cut or restore the current argument' },
+              { keys: ['Esc'], description: 'Leave What-If' },
+              { keys: ['Ctrl+S'], description: 'Save now (it also saves as you type)' },
+            ],
+          },
         ]}
-        shortcuts={[{
-          category: 'Riposte',
-          items: [
-            { keys: ['Enter'], description: 'New sibling node' },
-            { keys: ['Tab'], description: 'Indent node' },
-            { keys: ['Shift+Tab'], description: 'Outdent node' },
-            { keys: ['Ctrl+1'], description: 'Outline view' },
-            { keys: ['Ctrl+2'], description: 'Flow view' },
-            { keys: ['Ctrl+3'], description: 'Graph view' },
-            { keys: ['Ctrl+s'], description: 'Save case' },
-            { keys: ['Ctrl+z'], description: 'Undo' },
-            { keys: ['Ctrl+Shift+z'], description: 'Redo' },
-            { keys: ['Ctrl+Shift+Up/Down'], description: 'Move node' },
-          ],
-        }]}
       />
 
       <ExportImport
-        case={currentCase}
-        onImport={async (imported) => {
-          await saveCase(imported)
-          setCurrentCase(imported)
-          setCaseList(await listCases())
-          setSelectedNodeId(null)
-          initParadigms(imported.meta.domain)
-        }}
-        isOpen={showExport}
-        onClose={() => setShowExport(false)}
+        currentCase={currentCase}
+        isOpen={dialog === 'export'}
+        onClose={() => setDialog(null)}
+        onExport={f => exportAs(f).then(flash)}
+        onImport={c => void handleImport(c)}
       />
-
-      <Settings
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
-      />
-
+      <Settings isOpen={dialog === 'settings'} onClose={() => setDialog(null)} />
       <ParadigmEditor
-        isOpen={showParadigmEditor}
-        onClose={() => setShowParadigmEditor(false)}
-        onSave={async (custom) => {
-          await saveCustomParadigm({ ...custom, custom: true })
-          // Set via raw JSON so engine knows the full paradigm definition
-          try { setParadigmCustom(JSON.stringify(custom)) } catch {}
-          setAvailableParadigms(prev => [...prev, custom])
-          setParadigm(custom.id)
-          setCurrentCase(prev => prev ? { ...prev, meta: { ...prev.meta, paradigm: custom.id } } : prev)
-          setShowParadigmEditor(false)
+        isOpen={dialog === 'paradigm'}
+        onClose={() => setDialog(null)}
+        onSave={async custom => {
+          await saveCustomParadigm(custom)
+          setCustomParadigms(prev => [...prev.filter(p => p.id !== custom.id), custom])
+          commitMeta({ paradigm: custom.id })
+          setDialog(null)
         }}
       />
     </div>
   )
 }
+
+const EMPTY_SET: Set<string> = new Set()
 
 export default App

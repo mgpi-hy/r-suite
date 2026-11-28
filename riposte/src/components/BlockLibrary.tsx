@@ -5,16 +5,7 @@ import { listBlocks, saveBlock, deleteBlock } from '../engine/store'
 interface BlockLibraryProps {
   domain: string
   selectedNode: HierarchicalNode | null
-  allNodes: HierarchicalNode[]
   onInsertBlock: (nodes: HierarchicalNode[]) => void
-}
-
-function cloneWithNewIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
-  return nodes.map(n => ({
-    ...n,
-    id: crypto.randomUUID(),
-    children: cloneWithNewIds(n.children),
-  }))
 }
 
 function countNodes(nodes: HierarchicalNode[]): number {
@@ -28,7 +19,6 @@ function countNodes(nodes: HierarchicalNode[]): number {
 export function BlockLibrary({
   domain,
   selectedNode,
-  allNodes: _allNodes,
   onInsertBlock,
 }: BlockLibraryProps) {
   const [blocks, setBlocks] = useState<Block[]>([])
@@ -39,14 +29,15 @@ export function BlockLibrary({
   const [saveTags, setSaveTags] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
-  useEffect(() => {
-    loadBlocks()
-  }, [])
-
   async function loadBlocks() {
-    const all = await listBlocks()
-    setBlocks(all)
+    setBlocks(await listBlocks())
   }
+
+  useEffect(() => {
+    let live = true
+    void listBlocks().then(all => { if (live) setBlocks(all) })
+    return () => { live = false }
+  }, [])
 
   const filtered = blocks
     .filter(b => b.domain === domain)
@@ -60,21 +51,14 @@ export function BlockLibrary({
       )
     })
 
+  // The caller copies the block with fresh ids (attacks inside it follow the copy).
   function handleInsert(block: Block) {
-    const cloned = cloneWithNewIds(block.nodes)
-    onInsertBlock(cloned)
+    onInsertBlock(block.nodes)
   }
 
   async function handleSave() {
     if (!selectedNode || !saveName.trim()) return
 
-    // Deep clone the selected node and its full subtree
-    function deepClone(node: HierarchicalNode): HierarchicalNode {
-      return {
-        ...node,
-        children: node.children.map(c => deepClone(c)),
-      }
-    }
 
     const block: Block = {
       id: crypto.randomUUID(),
@@ -85,7 +69,7 @@ export function BlockLibrary({
         .split(',')
         .map(t => t.trim())
         .filter(Boolean),
-      nodes: [deepClone(selectedNode)],
+      nodes: [structuredClone(selectedNode)],
       createdAt: new Date().toISOString(),
     }
 
@@ -104,7 +88,7 @@ export function BlockLibrary({
   }
 
   return (
-    <div className="flex flex-col border-l border-border bg-bg h-full">
+    <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-2 py-2 border-b border-border">
         <span className="text-[10px] text-amber font-bold uppercase tracking-wider">

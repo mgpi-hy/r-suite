@@ -1,414 +1,191 @@
-import { useState, useMemo } from 'react'
-import type { HierarchicalNode, EngineResult } from '../engine/types'
-import { findNode, flattenTree, updateNodeInTree } from '../engine/store'
-import { generateGapAnalysis, type GapAnalysisResult } from '../engine/schemes'
+import { useMemo, useState } from 'react'
+import type { EngineResult, HierarchicalNode, SpeechEntry } from '../engine/types'
+import type { Summary } from '../engine/summary'
+import { labelOf } from '../engine/summary'
+import { flattenTree } from '../engine/tree'
+import { generateGapAnalysis } from '../engine/schemes'
 import { hasApiKey, suggestGaps, inferRelations } from '../engine/llm'
 
 interface AnalysisPanelProps {
   result: EngineResult | null
+  summary: Summary
   nodes: HierarchicalNode[]
-  selectedId: string | null
-  onSelect: (id: string | null) => void
-  onSimulate: (nodeId: string) => void
-  onUpdateNodes?: (nodes: HierarchicalNode[]) => void
+  speeches: SpeechEntry[]
+  onSelect: (id: string) => void
+  onCut: (id: string) => void
+  onAcceptAttack: (sourceId: string, targetId: string, attackType: string) => void
 }
 
-function NodeLabel({ nodes, id, onSelect }: {
-  nodes: HierarchicalNode[]
-  id: string
-  onSelect: (id: string | null) => void
-}) {
-  const node = findNode(nodes, id)
+function Section({ title, count, open, children }: { title: string; count: number; open?: boolean; children: React.ReactNode }) {
   return (
-    <span
-      className="text-fg-dim hover:text-cyan cursor-pointer underline decoration-dotted"
-      onClick={() => onSelect(id)}
-    >
-      {node?.label || id.slice(0, 8)}
-    </span>
+    <details className="rp-section" open={open}>
+      <summary><span>{title}</span><span className={count ? '' : 'rp-dim'}>{count}</span></summary>
+      <div className="rp-section-body">{count === 0 ? <p className="rp-dim">none</p> : children}</div>
+    </details>
   )
 }
 
-function CollapsibleSection({ title, count, children, defaultOpen }: {
-  title: string
-  count: number
-  children: React.ReactNode
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen ?? false)
+export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCut, onAcceptAttack }: AnalysisPanelProps) {
+  const own = useMemo(() => new Set(flattenTree(nodes).map(r => r.node.id)), [nodes])
+  const gapResults = useMemo(() => flattenTree(nodes)
+    .filter(r => r.node.metadata.scheme)
+    .map(r => ({ node: r.node, gaps: generateGapAnalysis(nodes, r.node.metadata.scheme, r.node.id) }))
+    .filter(r => r.gaps.length > 0), [nodes])
+
+  if (!result) return <p className="rp-pad rp-dim">Analysing…</p>
+
+  const ref = (id: string) => (
+    <button type="button" className="rp-ref" onClick={() => onSelect(id)}>{labelOf(nodes, speeches, id)}</button>
+  )
+  const vulns = result.vulnerabilities.filter(v => own.has(v.node_id)).sort((a, b) => b.impact_score - a.impact_score)
+  const chokepoints = result.chokepoints.filter(c => own.has(c.node_id)).sort((a, b) => b.criticality - a.criticality)
+  const totalGaps = gapResults.reduce((n, r) => n + r.gaps.filter(g => g.status === 'gap').length, 0)
+
   return (
-    <div className="border border-border">
-      <button
-        className="w-full text-left px-2 py-1 flex items-center justify-between hover:bg-bg-secondary/50"
-        onClick={() => setOpen(!open)}
-      >
-        <span className="text-[10px] text-amber font-bold uppercase tracking-wider">
-          {title}
-        </span>
-        <span className="text-[10px] text-fg-dim font-mono">
-          {count} {open ? '[-]' : '[+]'}
-        </span>
-      </button>
-      {open && (
-        <div className="border-t border-border p-2 space-y-2">
-          {children}
+    <div className="rp-analysis">
+      {summary.keystone && (
+        <div className="rp-card">
+          <div className="rp-key">KEYSTONE</div>
+          <div>{ref(summary.keystone.node_id)}</div>
+          <p className="rp-dim">{summary.keystone.description}</p>
+          <button type="button" className="rp-btn-inline" onClick={() => onCut(summary.keystone!.node_id)}>[cut it in what-if]</button>
         </div>
       )}
-    </div>
-  )
-}
 
-export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect, onSimulate, onUpdateNodes }: AnalysisPanelProps) {
-  // Gap analysis for all scheme-tagged nodes
-  const gapResults = useMemo(() => {
-    const allNodes = flattenTree(nodes)
-    const results: { node: HierarchicalNode; gaps: GapAnalysisResult[] }[] = []
-    for (const { node } of allNodes) {
-      if (node.metadata?.scheme) {
-        const gaps = generateGapAnalysis(nodes, node.metadata.scheme, node.id)
-        if (gaps.length > 0) {
-          results.push({ node, gaps })
-        }
-      }
-    }
-    return results
-  }, [nodes])
+      <Section title="single points of failure" count={chokepoints.length} open={chokepoints.length > 0}>
+        <ul className="rp-list">
+          {chokepoints.map(c => (
+            <li key={`${c.node_id}-${c.sole_supporter_id}`}>
+              {ref(c.node_id)} rests on {ref(c.sole_supporter_id)} alone
+              <span className="rp-dim"> · criticality {c.criticality.toFixed(2)}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-  const totalGaps = gapResults.reduce(
-    (sum, r) => sum + r.gaps.filter(g => g.status === 'gap').length, 0
-  )
+      <Section title="most damaging to lose" count={vulns.length}>
+        <ol className="rp-list">
+          {vulns.map(v => (
+            <li key={v.node_id}>
+              {ref(v.node_id)} <span className="rp-dim">· score {v.impact_score.toFixed(1)}, takes {v.impact_count}</span>{' '}
+              <button type="button" className="rp-btn-inline" onClick={() => onCut(v.node_id)}>[cut]</button>
+            </li>
+          ))}
+        </ol>
+      </Section>
 
-  if (!result) {
-    return (
-      <div className="flex flex-col h-full">
-        <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border">
-          Analysis
-        </div>
-        <div className="flex-1 flex items-center justify-center text-xs text-fg-dim">
-          Run evaluation to see analysis
-        </div>
-      </div>
-    )
-  }
+      <Section title="weak links" count={result.weak_links.length}>
+        <ul className="rp-list">
+          {result.weak_links.map(w => (
+            <li key={`${w.source_id}-${w.target_id}`}>
+              {ref(w.source_id)} → {ref(w.target_id)}
+              <span className="rp-dim"> · {w.effective_strength.toFixed(2)}, low {w.weak_dimension.toLowerCase()}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-  return (
-    <div className="flex flex-col h-full">
-      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border flex items-center justify-between">
-        <span>Analysis</span>
-        <span className="text-fg-dim font-mono normal-case">{result.computation_ms}ms</span>
-      </div>
-      <div className="flex-1 overflow-y-auto p-2 space-y-2 font-mono">
+      <Section title="unbroken chains" count={result.linear_chains.length}>
+        <ul className="rp-list">
+          {result.linear_chains.map(c => (
+            <li key={c.path.join('>')}>
+              {c.path.map((id, i) => <span key={id}>{i > 0 && ' → '}{ref(id)}</span>)}
+            </li>
+          ))}
+        </ul>
+      </Section>
 
-        {/* Keystone */}
-        {result.keystone && (
-          <div className="border border-border p-2">
-            <div className="text-[10px] text-amber font-bold uppercase tracking-wider mb-1">
-              Keystone
-            </div>
-            <div className="text-xs text-fg space-y-1">
-              <div>
-                <NodeLabel nodes={nodes} id={result.keystone.node_id} onSelect={onSelect} />
-              </div>
-              <div className="text-fg-dim">
-                Impact: {result.keystone.impact_score.toFixed(2)} | Affected: {result.keystone.impact_count}
-              </div>
-              <div className="text-[10px] text-fg-dim">{result.keystone.description}</div>
-              <button
-                className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5 mt-1"
-                onClick={() => onSimulate(result.keystone!.node_id)}
-              >
-                Simulate Removal
-              </button>
-            </div>
-          </div>
-        )}
+      <Section title="dead weight" count={result.dead_nodes.length}>
+        <ul className="rp-list">{result.dead_nodes.map(id => <li key={id}>{ref(id)}</li>)}</ul>
+      </Section>
 
-        {/* Vulnerabilities */}
-        <CollapsibleSection title="Vulnerabilities" count={result.vulnerabilities.length}>
-          {result.vulnerabilities
-            .sort((a, b) => b.impact_score - a.impact_score)
-            .map((v, i) => (
-              <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-                <div>
-                  <NodeLabel nodes={nodes} id={v.node_id} onSelect={onSelect} />
-                  <span className="text-fg-dim ml-2">
-                    score: {v.impact_score.toFixed(2)} ({v.impact_count} affected)
-                  </span>
-                </div>
-                <div className="text-[10px] text-fg-dim">{v.description}</div>
-              </div>
+      <Section title="paradigm warnings" count={result.paradigm_warnings.length} open={result.paradigm_warnings.length > 0}>
+        <ul className="rp-list">
+          {result.paradigm_warnings.map((w, i) => <li key={i}><span className="rp-warn">{w.warning_type}</span> {w.description}</li>)}
+        </ul>
+      </Section>
+
+      {result.constraint_violations.length > 0 && (
+        <Section title="unmet requirements" count={result.constraint_violations.length} open>
+          <ul className="rp-list">
+            {result.constraint_violations.map((v, i) => (
+              <li key={i}>{ref(v.parent_id)}: <span className="rp-out">{v.description}</span></li>
             ))}
-          {result.vulnerabilities.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None detected</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Weak Links */}
-        <CollapsibleSection title="Weak Links" count={result.weak_links.length}>
-          {result.weak_links.map((w, i) => (
-            <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-              <div>
-                <NodeLabel nodes={nodes} id={w.source_id} onSelect={onSelect} />
-                <span className="text-fg-dim mx-1">{'->'}</span>
-                <NodeLabel nodes={nodes} id={w.target_id} onSelect={onSelect} />
-              </div>
-              <div className="text-[10px] text-fg-dim">
-                strength: {w.effective_strength.toFixed(2)} | weak: {w.weak_dimension}
-              </div>
-            </div>
-          ))}
-          {result.weak_links.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None detected</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Linear Chains */}
-        <CollapsibleSection title="Linear Chains" count={result.linear_chains.length}>
-          {result.linear_chains.map((chain, i) => (
-            <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-              <div className="flex flex-wrap gap-1 items-center">
-                {chain.path.map((id, j) => (
-                  <span key={id}>
-                    {j > 0 && <span className="text-fg-dim mx-0.5">{'->'}</span>}
-                    <NodeLabel nodes={nodes} id={id} onSelect={onSelect} />
-                  </span>
-                ))}
-              </div>
-              <div className="text-[10px] text-fg-dim">{chain.description}</div>
-            </div>
-          ))}
-          {result.linear_chains.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None detected</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Chokepoints */}
-        <CollapsibleSection title="Chokepoints" count={result.chokepoints.length}>
-          {result.chokepoints.map((cp, i) => (
-            <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-              <div>
-                <NodeLabel nodes={nodes} id={cp.node_id} onSelect={onSelect} />
-                <span className="text-fg-dim ml-1">
-                  sole supporter:{' '}
-                  <NodeLabel nodes={nodes} id={cp.sole_supporter_id} onSelect={onSelect} />
-                </span>
-              </div>
-              <div className="text-[10px] text-fg-dim">
-                criticality: {cp.criticality.toFixed(2)}
-              </div>
-            </div>
-          ))}
-          {result.chokepoints.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None detected</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Dead Nodes */}
-        <CollapsibleSection title="Dead Nodes" count={result.dead_nodes.length}>
-          {result.dead_nodes.map(id => (
-            <div key={id} className="text-xs">
-              <NodeLabel nodes={nodes} id={id} onSelect={onSelect} />
-            </div>
-          ))}
-          {result.dead_nodes.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None detected</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Paradigm Warnings */}
-        <CollapsibleSection title="Paradigm Warnings" count={result.paradigm_warnings.length}>
-          {result.paradigm_warnings.map((pw, i) => (
-            <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-              <div className="text-rust-bright font-bold text-[10px] uppercase">{pw.warning_type}</div>
-              <div className="text-fg-dim">{pw.description}</div>
-            </div>
-          ))}
-          {result.paradigm_warnings.length === 0 && (
-            <div className="text-[10px] text-fg-dim">None</div>
-          )}
-        </CollapsibleSection>
-
-        {/* Constraint Violations */}
-        {result.constraint_violations.length > 0 && (
-          <CollapsibleSection title="Constraint Violations" count={result.constraint_violations.length}>
-            {result.constraint_violations.map((cv, i) => (
-              <div key={i} className="text-xs text-fg border-b border-border/50 pb-1 last:border-b-0">
-                <div className="text-blood text-[10px]">{cv.description}</div>
-              </div>
-            ))}
-          </CollapsibleSection>
-        )}
-
-        {/* Gap Analysis */}
-        {gapResults.length > 0 && (
-          <CollapsibleSection title="Scheme Gap Analysis" count={totalGaps} defaultOpen={totalGaps > 0}>
-            {gapResults.map(({ node, gaps }) => (
-              <div key={node.id} className="border-b border-border/50 pb-2 last:border-b-0 space-y-1">
-                <div className="text-xs">
-                  <NodeLabel nodes={nodes} id={node.id} onSelect={onSelect} />
-                  <span className="text-fg-dim ml-1 text-[10px]">({node.metadata?.scheme})</span>
-                </div>
-                {gaps.map(gap => (
-                  <div
-                    key={gap.questionId}
-                    className={`pl-2 border-l-2 text-[10px] ${
-                      gap.status === 'gap'
-                        ? 'border-l-rust text-fg'
-                        : 'border-l-cyan text-fg-dim'
-                    }`}
-                  >
-                    <div className="flex items-start gap-1">
-                      <span className={`font-bold flex-shrink-0 ${
-                        gap.status === 'gap' ? 'text-rust-bright' : 'text-cyan'
-                      }`}>
-                        {gap.status === 'gap' ? 'GAP' : 'OK'}
-                      </span>
-                      <span>{gap.question}</span>
-                    </div>
-                    {gap.status === 'addressed' && gap.addressedBy && (
-                      <div className="text-fg-dim ml-4">
-                        addressed by: <NodeLabel nodes={nodes} id={gap.addressedBy} onSelect={onSelect} />
-                      </div>
-                    )}
-                    <div className="text-fg-dim ml-4">
-                      attack type: {gap.attackType}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </CollapsibleSection>
-        )}
-
-        {/* LLM-Powered Analysis */}
-        {hasApiKey() && (
-          <LLMSection nodes={nodes} onSelect={onSelect} onUpdateNodes={onUpdateNodes} />
-        )}
-      </div>
-    </div>
-  )
-}
-
-function LLMSection({ nodes, onSelect, onUpdateNodes }: {
-  nodes: HierarchicalNode[]
-  onSelect: (id: string | null) => void
-  onUpdateNodes?: (nodes: HierarchicalNode[]) => void
-}) {
-  const [gapResults, setGapResults] = useState<string[]>([])
-  const [attackSuggestions, setAttackSuggestions] = useState<{ sourceId: string; targetId: string; attackType: string }[]>([])
-  const [loading, setLoading] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  async function handleSuggestGaps() {
-    setLoading('gaps')
-    setError(null)
-    try {
-      const gaps = await suggestGaps(nodes, '')
-      setGapResults(gaps)
-    } catch (e: any) {
-      setError(e.message)
-    }
-    setLoading(null)
-  }
-
-  async function handleSuggestAttacks() {
-    setLoading('attacks')
-    setError(null)
-    try {
-      const attacks = await inferRelations(nodes)
-      setAttackSuggestions(attacks)
-    } catch (e: any) {
-      setError(e.message)
-    }
-    setLoading(null)
-  }
-
-  function handleAcceptAttack(suggestion: { sourceId: string; targetId: string; attackType: string }) {
-    if (!onUpdateNodes) return
-    const updated = updateNodeInTree(nodes, suggestion.sourceId, {
-      metadata: {
-        ...findNode(nodes, suggestion.sourceId)?.metadata,
-        attacks: suggestion.targetId,
-        attack_type: suggestion.attackType,
-      },
-    })
-    onUpdateNodes(updated)
-    setAttackSuggestions(prev => prev.filter(s => s.sourceId !== suggestion.sourceId || s.targetId !== suggestion.targetId))
-  }
-
-  return (
-    <div className="border border-border p-2 space-y-2">
-      <div className="text-[10px] text-amber font-bold uppercase tracking-wider">
-        AI Analysis
-      </div>
-
-      {error && (
-        <div className="text-[10px] text-blood">{error}</div>
+          </ul>
+        </Section>
       )}
-
-      <div className="flex gap-2">
-        <button
-          className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5"
-          onClick={handleSuggestGaps}
-          disabled={loading !== null}
-        >
-          {loading === 'gaps' ? 'analyzing...' : 'AI Gap Analysis'}
-        </button>
-        <button
-          className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5"
-          onClick={handleSuggestAttacks}
-          disabled={loading !== null}
-        >
-          {loading === 'attacks' ? 'analyzing...' : 'Suggest Attacks'}
-        </button>
-      </div>
 
       {gapResults.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-[9px] text-amber uppercase tracking-wider">AI Gaps</div>
-          {gapResults.map((gap, i) => (
-            <div key={i} className="text-[10px] text-fg pl-2 border-l border-rust">
-              {gap}
+        <Section title="scheme gaps" count={totalGaps} open={totalGaps > 0}>
+          {gapResults.map(({ node, gaps }) => (
+            <div key={node.id} className="rp-gap">
+              <div>{ref(node.id)} <span className="rp-dim">({node.metadata.scheme})</span></div>
+              <ul className="rp-list">
+                {gaps.map(g => (
+                  <li key={g.questionId}>
+                    <span className={g.status === 'gap' ? 'rp-warn' : 'rp-in'}>{g.status === 'gap' ? 'GAP' : 'ok'}</span> {g.question}
+                    {g.status === 'addressed' && g.addressedBy && <span className="rp-dim"> · by {ref(g.addressedBy)}</span>}
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
-        </div>
+        </Section>
       )}
 
-      {attackSuggestions.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-[9px] text-amber uppercase tracking-wider">Suggested Attacks</div>
-          {attackSuggestions.map((s, i) => {
-            const src = findNode(nodes, s.sourceId)
-            const tgt = findNode(nodes, s.targetId)
-            return (
-              <div key={i} className="text-[10px] text-fg pl-2 border-l border-border flex items-start gap-2">
-                <div className="flex-1">
-                  <span
-                    className="text-fg-dim hover:text-cyan cursor-pointer underline decoration-dotted"
-                    onClick={() => onSelect(s.sourceId)}
-                  >
-                    {src?.label || s.sourceId.slice(0, 8)}
-                  </span>
-                  <span className="text-blood mx-1">{s.attackType}</span>
-                  <span
-                    className="text-fg-dim hover:text-cyan cursor-pointer underline decoration-dotted"
-                    onClick={() => onSelect(s.targetId)}
-                  >
-                    {tgt?.label || s.targetId.slice(0, 8)}
-                  </span>
-                </div>
-                <button
-                  className="text-[9px] text-cyan hover:text-fg-bright border border-border px-1 flex-shrink-0"
-                  onClick={() => handleAcceptAttack(s)}
-                >
-                  accept
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {hasApiKey() && <AiSection nodes={nodes} speeches={speeches} onSelect={onSelect} onAccept={onAcceptAttack} />}
     </div>
+  )
+}
+
+function AiSection({ nodes, speeches, onSelect, onAccept }: {
+  nodes: HierarchicalNode[]
+  speeches: SpeechEntry[]
+  onSelect: (id: string) => void
+  onAccept: (s: string, t: string, type: string) => void
+}) {
+  const [gaps, setGaps] = useState<string[]>([])
+  const [suggestions, setSuggestions] = useState<{ sourceId: string; targetId: string; attackType: string }[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const all = [...nodes, ...speeches.flatMap(s => s.nodes)]
+  const known = new Set(flattenTree(all).map(r => r.node.id))
+
+  async function run(kind: 'gaps' | 'attacks') {
+    setBusy(kind)
+    setError(null)
+    try {
+      if (kind === 'gaps') setGaps(await suggestGaps(nodes, ''))
+      else setSuggestions((await inferRelations(all)).filter(s => known.has(s.sourceId) && known.has(s.targetId) && s.sourceId !== s.targetId))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+    setBusy(null)
+  }
+
+  return (
+    <Section title="ai suggestions (claude)" count={gaps.length + suggestions.length} open>
+      <p className="rp-hint">Guesses from a language model. Nothing changes until you accept it; for checked contradictions use the logic panel.</p>
+      <div className="rp-row-buttons">
+        <button type="button" className="rp-btn" disabled={!!busy} onClick={() => void run('gaps')}>{busy === 'gaps' ? 'thinking…' : 'find gaps'}</button>
+        <button type="button" className="rp-btn" disabled={!!busy} onClick={() => void run('attacks')}>{busy === 'attacks' ? 'thinking…' : 'suggest attacks'}</button>
+      </div>
+      {error && <p className="rp-out">{error}</p>}
+      {gaps.length > 0 && <ul className="rp-list">{gaps.map((g, i) => <li key={i}>{g}</li>)}</ul>}
+      {suggestions.length > 0 && (
+        <ul className="rp-list">
+          {suggestions.map(s => (
+            <li key={`${s.sourceId}-${s.targetId}`}>
+              <button type="button" className="rp-ref" onClick={() => onSelect(s.sourceId)}>{labelOf(nodes, speeches, s.sourceId)}</button>
+              <span className="rp-out"> {s.attackType} </span>
+              <button type="button" className="rp-ref" onClick={() => onSelect(s.targetId)}>{labelOf(nodes, speeches, s.targetId)}</button>{' '}
+              <button type="button" className="rp-btn-inline" onClick={() => { onAccept(s.sourceId, s.targetId, s.attackType); setSuggestions(p => p.filter(x => x !== s)) }}>[accept]</button>
+              <button type="button" className="rp-btn-inline" onClick={() => setSuggestions(p => p.filter(x => x !== s))}>[reject]</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   )
 }
 

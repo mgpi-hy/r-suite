@@ -1,121 +1,78 @@
-import type { HierarchicalNode, NodeStatus, WeakLink } from '../engine/types'
-import { getNodeTypeLabel, getNodeTypeColor } from '../engine/types'
-import { flattenTree } from '../engine/store'
+import type { HierarchicalNode, SpeechEntry } from '../engine/types'
+import type { Summary } from '../engine/summary'
+import { labelOf } from '../engine/summary'
+import { flattenTree } from '../engine/tree'
+import { typeColor, typeLabel } from '../engine/nodeTypes'
 
 interface FlowViewProps {
   nodes: HierarchicalNode[]
-  labeling: Record<string, NodeStatus>
-  weakLinks: WeakLink[]
-  deadNodes: string[]
+  speeches: SpeechEntry[]
+  domain: string
+  summary: Summary
   selectedId: string | null
   isWhatIfActive: boolean
   removedNodeIds: Set<string>
-  onSelect: (id: string | null) => void
-  onRemoveNode: (id: string) => void
+  onSelect: (id: string) => void
+  onToggleRemove: (id: string) => void
 }
 
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text
-  return text.slice(0, max) + '...'
-}
+const GLYPH = { In: '+', Out: 'x', Undecided: '?' } as const
 
-export function FlowView({
-  nodes, labeling, weakLinks, deadNodes, selectedId,
-  isWhatIfActive, removedNodeIds,
-  onSelect, onRemoveNode,
-}: FlowViewProps) {
-  const flat = flattenTree(nodes)
+/**
+ * A debate flow: one column per speech, the case first. Selecting an
+ * argument lights up what it answers and what answers it.
+ */
+export function FlowView({ nodes, speeches, domain, summary, selectedId, isWhatIfActive, removedNodeIds, onSelect, onToggleRemove }: FlowViewProps) {
+  const columns = [
+    { id: 'case', title: 'case', rows: flattenTree(nodes) },
+    ...speeches.map(s => ({ id: s.id, title: `${s.speech} · ${s.side}`, rows: flattenTree(s.nodes) })),
+  ]
+  const all = columns.flatMap(c => c.rows.map(r => r.node))
+  const selected = all.find(n => n.id === selectedId)
+  const related = new Set<string>()
+  if (selected) {
+    if (selected.metadata.attacks) related.add(selected.metadata.attacks)
+    for (const n of all) if (n.metadata.attacks === selected.id) related.add(n.id)
+  }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border">
-        Flow View
-      </div>
-      <div className="flex-1 overflow-y-auto p-2 space-y-1 font-mono">
-        {flat.length === 0 ? (
-          <div className="text-xs text-fg-dim text-center py-4">
-            No nodes to display
-          </div>
-        ) : (
-          flat.map(({ node, depth }) => {
-            const status = labeling[node.id] ?? 'Undecided'
-            const isDead = deadNodes.includes(node.id)
-            const isSelected = selectedId === node.id
-            const isWeak = weakLinks.some(
-              w => w.source_id === node.id || w.target_id === node.id
-            )
-            const isRemoved = isWhatIfActive && removedNodeIds.has(node.id)
-
-            const statusColor = status === 'In'
-              ? 'border-l-cyan'
-              : status === 'Out'
-                ? 'border-l-blood'
-                : 'border-l-fg-dim'
-
-            const statusTextColor = status === 'In'
-              ? 'text-cyan'
-              : status === 'Out'
-                ? 'text-blood'
-                : 'text-fg-dim'
-
+    <div className="rp-flow" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(220px, 1fr))` }}>
+      {columns.map(col => (
+        <section key={col.id} className="rp-flow-col" aria-label={col.title}>
+          <h3>{col.title}</h3>
+          {col.rows.length === 0 && <p className="rp-dim">(nothing yet)</p>}
+          {col.rows.map(({ node, depth }) => {
+            const f = summary.flags.get(node.id)
+            const cls = [
+              'rp-flow-card',
+              selectedId === node.id ? 'is-selected' : '',
+              related.has(node.id) ? 'is-related' : '',
+              f?.removed ? 'is-removed' : '',
+              f?.status === 'Out' ? 'is-out' : '',
+              f?.keystone ? 'is-keystone' : '',
+            ].filter(Boolean).join(' ')
             return (
-              <div
-                key={node.id}
-                className={[
-                  'border border-border border-l-2 p-2 cursor-pointer group',
-                  statusColor,
-                  isDead ? 'opacity-40' : '',
-                  isRemoved ? 'opacity-30 line-through' : '',
-                  isSelected ? 'bg-bg-secondary' : 'hover:bg-bg-secondary/50',
-                  isWeak ? 'border-dashed' : '',
-                ].filter(Boolean).join(' ')}
-                style={{ marginLeft: `${depth * 20}px` }}
-                onClick={() => onSelect(node.id)}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <span
-                    className="text-[9px] font-bold uppercase tracking-wider px-1 border border-border"
-                    style={{ color: getNodeTypeColor(node.node_type) }}
-                  >
-                    {getNodeTypeLabel(node.node_type)}
-                  </span>
-
-                  <span className={['text-[9px] uppercase', statusTextColor].join(' ')}>
-                    {status}
-                  </span>
-
-                  <div className="flex-1" />
-
-                  {isWhatIfActive && !isRemoved && (
-                    <button
-                      className="text-[9px] text-fg-dim hover:text-blood opacity-0 group-hover:opacity-100"
-                      onClick={(e) => { e.stopPropagation(); onRemoveNode(node.id) }}
-                    >
-                      [x]
+              <div key={node.id} className={cls} style={{ marginLeft: `${Math.min(depth, 4) * 10}px` }} onClick={() => onSelect(node.id)}>
+                <div className="rp-flow-meta">
+                  <span className={f?.status === 'In' ? 'rp-in' : f?.status === 'Out' ? 'rp-out' : 'rp-dim'}>{f?.status ? GLYPH[f.status] : ' '}</span>
+                  <span style={{ color: typeColor(node, domain) }}>{node.node_type ? typeLabel(node, domain) : node.metadata.attacks ? 'answer' : 'argument'}</span>
+                  {f?.keystone && <span className="rp-key">keystone</span>}
+                  {isWhatIfActive && (
+                    <button type="button" className="rp-btn-inline" onClick={e => { e.stopPropagation(); onToggleRemove(node.id) }}>
+                      {removedNodeIds.has(node.id) ? '[restore]' : '[cut]'}
                     </button>
                   )}
                 </div>
-
-                <div className="text-xs text-fg">
-                  {node.label || '(untitled)'}
-                </div>
-
-                {node.body && (
-                  <div className="text-[10px] text-fg-dim mt-1">
-                    {truncate(node.body, 120)}
-                  </div>
+                <div>{node.label || '(untitled)'}</div>
+                {node.metadata.attacks && (
+                  <div className="rp-out rp-small">{node.metadata.attack_type ?? 'Rebuttal'} → {labelOf(nodes, speeches, node.metadata.attacks)}</div>
                 )}
-
-                {node.source && (
-                  <div className="text-[9px] text-fg-dim mt-1 italic">
-                    src: {node.source}
-                  </div>
-                )}
+                {node.source && <div className="rp-dim rp-small">{node.source}</div>}
               </div>
             )
-          })
-        )}
-      </div>
+          })}
+        </section>
+      ))}
     </div>
   )
 }

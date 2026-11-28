@@ -460,11 +460,9 @@ const DOMAINS: Map<string, DomainDefinition> = new Map([
 // ---------------------------------------------------------------------------
 
 export function getDomain(id: string): DomainDefinition {
-  const domain = DOMAINS.get(id)
-  if (!domain) {
-    throw new Error(`Unknown domain: "${id}". Available: ${Array.from(DOMAINS.keys()).join(', ')}`)
-  }
-  return domain
+  // Unknown ids (old imports, hand-edited files) fall back to Generic rather
+  // than crashing the whole view.
+  return DOMAINS.get(id) ?? GENERIC
 }
 
 export function getAllDomains(): DomainDefinition[] {
@@ -475,9 +473,15 @@ export function getNodeTypesForDomain(domainId: string): DomainNodeType[] {
   return getDomain(domainId).nodeTypes
 }
 
-export function getSlashCommands(domainId: string): { command: string; nodeTypeId: string }[] {
+export function hasDomain(id: string): boolean {
+  return DOMAINS.has(id)
+}
+
+export interface SlashCommand { command: string; nodeTypeId: string; label: string; description?: string }
+
+export function getSlashCommands(domainId: string): SlashCommand[] {
   return getDomain(domainId)
     .nodeTypes
     .filter((nt) => nt.shortcut != null)
-    .map((nt) => ({ command: nt.shortcut!, nodeTypeId: nt.id }))
+    .map((nt) => ({ command: nt.shortcut!, nodeTypeId: nt.id, label: nt.label, description: nt.description }))
 }

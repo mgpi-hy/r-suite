@@ -7,6 +7,10 @@ interface TuiShellProps {
   panes: { name: string; ref: RefObject<HTMLElement | null> }[]
   shortcuts: ShortcutCategory[]
   siteUrl?: string
+  /** App commands. Return text to print, null if handled silently, undefined to fall through. */
+  onCommand?: (command: string) => string | null | undefined
+  /** Shown by `help` before the built-in commands. */
+  commandHelp?: string
 }
 const APPS = ['radish', 'recount', 'reflex', 'resound', 'riposte', 'flowsheet']
 const DESCRIPTIONS = ['word origins / root forge', 'personal data explorer', 'event log / patterns', 'prosody / scansion', 'argument editor / analysis', 'debate flow / round timer']
@@ -16,7 +20,7 @@ export function TuiHeader({ appName, children }: { appName: string; children?: R
   return <header className="tui-header"><a className="tui-home" href="/">~/SYNESTHEIZURE</a><span className="tui-app-path">/ {appName}</span><div className="tui-header-tools">{children}</div></header>
 }
 
-export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellProps) {
+export function TuiShell({ appName, panes, shortcuts, siteUrl = '/', onCommand, commandHelp }: TuiShellProps) {
   const [theme, setTheme] = useState<ThemeName>(savedTheme)
   const [dialog, setDialog] = useState<'theme' | 'help' | 'apps' | null>(null)
   const [input, setInput] = useState('')
@@ -91,7 +95,12 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
     const [verb, arg] = command.toLowerCase().split(/\s+/)
     let result = ''
     if (verb === 'clear') { setLines([]); return }
-    if (verb === 'help') result = `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
+    const own = verb === 'help' ? undefined : onCommand?.(command)
+    if (own !== undefined) {
+      setLines(previous => [...previous, `$ ${command}`, ...(own ? [own] : [])].slice(-80))
+      return
+    }
+    if (verb === 'help') result = (commandHelp ? `${commandHelp}\n` : '') + `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
     else if (verb === 'ls') result = APPS.map(app => `${app}/`).join('  ')
     else if (verb === 'pwd') result = `~/projects/${appName}`
     else if (verb === 'whoami') result = 'guest@synestheizure'

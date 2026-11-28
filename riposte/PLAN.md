@@ -1,5 +1,7 @@
 # Riposte Implementation Plan
 
+> **Status, 2026-11-27.** Phases A through H are wired and working: what-if, slash menu, attacks, round tracking (speeches now hold arguments and feed the engine), blocks, custom paradigms, Claude features, exports. Beyond this plan: the terminal-style outline, the verdict line, the logic check (Zenith's world-model-trajectories + Z3, conflicts become attacks) and analysis receipts. The bridge now maps domain node types to engine types, converts the engine's Map labeling, and guarantees UUID ids; before this, the outline showed every node as Undecided and slash-typed nodes broke the analysis. The engine source itself is not in this repo, only the compiled WASM.
+
 Ordered by dependency chain and impact. Each phase is independently deployable.
 
 ---

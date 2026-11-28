@@ -18,6 +18,12 @@ Riposte runs your argument through a Rust/WASM engine (271KB) implementing Dung'
 
 **What-If Mode.** Remove a node ephemerally and watch what collapses. Non-destructive; it's just stress-testing.
 
+**Round tracking.** Enter each speech's arguments and what they answer. Answers are attacks, so a dropped warrant stays In and an answered one goes Out. Step through the round speech by speech, and see what each side left unanswered.
+
+**Logic check.** Formalize arguments into typed first-order logic (via Claude, or by pasting any model's reply), confirm how Z3 reads each one, and Riposte finds the minimal sets of your own arguments that cannot all hold. Those conflicts feed the argument engine as attacks. This is Zenith's [world-model-trajectories](https://github.com/bananawalnut/world-model-trajectories) checker; see `public/wmt/NOTICE.md`. Consistency, not truth.
+
+**Receipts.** Exports carry an analysis receipt: SHA-256 digests of the case content, the engine binary and the result. Re-import a file and Riposte says whether the case changed since it was analysed. A digest, not a signature.
+
 ## Debate formats
 
 LD, Policy, Public Forum, Moot Court, Mock Trial, Legal Brief, Generic.
@@ -30,25 +36,33 @@ Walton's top 10 argumentation schemes are built in, with critical question gap a
 
 | View | What it shows |
 |---|---|
-| Outliner | Tree editor. This is where you build. |
-| FlowView | Card layout. This is where you read. |
-| DependencyGraph | SVG with zoom/pan. This is where you find the problems. |
+| Outline | Terminal-style tree editor with status in the gutter (`+` in, `x` out, `?` undecided). This is where you build. |
+| Flow | One column per speech, the case first. Selecting an argument lights up what it answers and what answers it. |
+| Graph | Tidy tree with attack edges. Drag, scroll to zoom, `[fit]`. |
 
-Switch with `Ctrl+1`, `Ctrl+2`, `Ctrl+3`.
+Switch with `Ctrl+1`, `Ctrl+2`, `Ctrl+3`. The side panel (`Alt+1`…`5`) holds detail, analysis, round, logic and blocks. Above the view, one line says what the engine found: the keystone, and which argument something rests on alone.
 
 ## Keyboard nav
 
 ```
-Enter          new sibling node
-Tab            indent (make child)
-Shift+Tab      outdent
-Ctrl+Z / Y     undo/redo
-Ctrl+1/2/3     switch views
+Up / Down            previous / next argument
+Enter                new argument below (keeps the type)
+Shift+Enter          new supporting argument
+Tab / Shift+Tab      nest / un-nest
+/                    at the start of a line: pick a type
+Alt+Up / Alt+Down    move among siblings
+Ctrl+.               fold
+Backspace            on an empty line: delete it
+Ctrl+Z / Ctrl+Shift+Z  undo / redo (per case, coalesces typing)
+Alt+R                What-If: cut or restore the current argument
+Esc                  leave the line, then leave What-If
+:                    command line (cases, open, new, rename, find, keystone, status, export …; type help)
+?                    every shortcut
 ```
 
 ## Export
 
-JSON, Markdown, Word.
+JSON (with receipt), Markdown (with in/out marks and the round), Word, and the receipt on its own.
 
 ## Setup
 
@@ -57,11 +71,15 @@ npm install
 npm run dev
 ```
 
-No API key. No backend. Everything local.
+No API key. No backend. Everything local. An Anthropic key in settings is optional and only turns on the Claude features.
+
+The logic check runs Z3 with threads, which needs cross-origin isolation. The dev server sends the headers; elsewhere the page offers to install a small service worker that adds them (one reload). The 34 MB Z3 binary is downloaded on first use from jsDelivr and refused unless its SHA-256 matches the pinned build.
+
+`npm run typecheck` and `npm run lint` check the code.
 
 ## Stack
 
-React 19, TypeScript, Vite 7, Tailwind CSS v4, Rust/WASM (petgraph), IndexedDB via idb-keyval. ~7.3K lines, largest tool in the suite.
+React 19, TypeScript, Vite 7, Tailwind CSS v4, Rust/WASM (petgraph), IndexedDB via idb-keyval. The logic check adds world-model-trajectories' Rust/WASM core and Z3 4.16 (WASM), both loaded on demand.
 
 ## Context
 
