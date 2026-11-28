@@ -15,7 +15,7 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     {
       id: 'a1',
       start_offset: 0,
-      end_offset: 203,
+      end_offset: 209,
       technique_id: '1.1',
       technique_name: 'Selective Framing',
       category: 'logical_structural',
@@ -27,7 +27,7 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     {
       id: 'a2',
       start_offset: 0,
-      end_offset: 83,
+      end_offset: 79,
       technique_id: '2.2',
       technique_name: 'Urgency / Scarcity',
       category: 'emotional_psychological',
@@ -38,8 +38,8 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     },
     {
       id: 'a3',
-      start_offset: 204,
-      end_offset: 531,
+      start_offset: 360,
+      end_offset: 713,
       technique_id: '1.2',
       technique_name: 'False Dichotomy',
       category: 'logical_structural',
@@ -50,8 +50,8 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     },
     {
       id: 'a4',
-      start_offset: 104,
-      end_offset: 203,
+      start_offset: 210,
+      end_offset: 358,
       technique_id: '3.2',
       technique_name: 'Social Proof',
       category: 'social_authority',
@@ -62,8 +62,8 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     },
     {
       id: 'a5',
-      start_offset: 533,
-      end_offset: 678,
+      start_offset: 715,
+      end_offset: 849,
       technique_id: '4.4',
       technique_name: 'Register Manipulation',
       category: 'linguistic_rhetorical',
@@ -74,8 +74,8 @@ export const FIXTURE_1_ANNOTATIONS: AnalysisResult = {
     },
     {
       id: 'a6',
-      start_offset: 876,
-      end_offset: 1003,
+      start_offset: 1131,
+      end_offset: 1230,
       technique_id: '3.4',
       technique_name: 'Quantitative Authority',
       category: 'social_authority',

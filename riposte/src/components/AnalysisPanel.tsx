@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import type { HierarchicalNode, EngineResult } from '../engine/types'
 import { findNode, flattenTree, updateNodeInTree } from '../engine/store'
 import { generateGapAnalysis, type GapAnalysisResult } from '../engine/schemes'
-import { hasApiKey, suggestGaps, inferRelations } from '../engine/llm'
+import { hasModelConfig, suggestGaps, inferRelations } from '../engine/llm'
 
 interface AnalysisPanelProps {
   result: EngineResult | null
@@ -281,7 +281,7 @@ export function AnalysisPanel({ result, nodes, selectedId: _selectedId, onSelect
         )}
 
         {/* LLM-Powered Analysis */}
-        {hasApiKey() && (
+        {hasModelConfig() && (
           <LLMSection nodes={nodes} onSelect={onSelect} onUpdateNodes={onUpdateNodes} />
         )}
       </div>

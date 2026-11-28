@@ -1,3 +1,4 @@
+import { localDate } from '../engine/backup'
 import { useState } from 'react'
 import type { SeizureEvent, SeizureType } from '../engine/types'
 import { SEIZURE_TYPES, TYPE_LABELS } from '../engine/types'
@@ -10,7 +11,7 @@ interface AddEventProps {
 }
 
 export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDate()
   const [date, setDate] = useState(today)
   const [label, setLabel] = useState('')
   const [type, setType] = useState<SeizureType>('unknown')
@@ -21,7 +22,7 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
   const [journal, setJournal] = useState('')
 
   const handleSubmit = () => {
-    if (!label.trim()) return
+    if (!label.trim() || !date) return
     const triggers = triggersStr
       .split(',')
       .map(t => t.trim())

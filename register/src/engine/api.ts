@@ -1,5 +1,6 @@
+import { getModelConfig, modelConfigKey } from '../../../shared/model-client.ts';
 // Register Engine API Client v2
-// Routes through local FastAPI backend (CLI or SDK)
+// Routes through local FastAPI backend (selected model provider)
 
 import type { AdaptationRequest, AdaptationResponse } from "./types";
 import { buildSystemPrompt, buildUserMessage } from "./prompt";
@@ -51,21 +52,6 @@ function makeErrorResponse(errorMessage: string): AdaptationResponse {
   };
 }
 
-/** Get API key from localStorage */
-export function getStoredApiKey(): string | null {
-  return localStorage.getItem("register_api_key");
-}
-
-/** Store API key in localStorage */
-export function setStoredApiKey(key: string): void {
-  localStorage.setItem("register_api_key", key);
-}
-
-/** Remove stored API key */
-export function clearStoredApiKey(): void {
-  localStorage.removeItem("register_api_key");
-}
-
 /** Check backend status */
 export async function checkBackendStatus(): Promise<{ cli_available: boolean; status: string }> {
   try {
@@ -81,7 +67,8 @@ export async function adaptContent(
   request: AdaptationRequest
 ): Promise<AdaptationResponse> {
   // Check cache
-  const key = cacheKey(request);
+  const config = getModelConfig('register');
+  const key = modelConfigKey(config) + cacheKey(request);
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -94,7 +81,7 @@ export async function adaptContent(
   // Build prompts
   const systemPrompt = buildSystemPrompt(request);
   const userMessage = buildUserMessage(request);
-  const apiKey = getStoredApiKey();
+
 
   try {
     const res = await fetch(`${API_BASE}/api/adapt`, {
@@ -103,7 +90,10 @@ export async function adaptContent(
       body: JSON.stringify({
         system_prompt: systemPrompt,
         user_message: userMessage,
-        api_key: apiKey || undefined,
+        api_key: config.apiKey || undefined,
+        provider: config.provider,
+        base_url: config.baseUrl,
+        model: config.model,
         max_tokens: 4096,
       }),
     });

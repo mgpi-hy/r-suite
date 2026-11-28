@@ -4,7 +4,7 @@ import { getNodeTypeLabel, getNodeTypeColor } from '../engine/types'
 import { createEmptyNode } from '../engine/store'
 import { getSlashCommands, getDomain } from '../engine/domains'
 import type { DomainNodeType } from '../engine/domains'
-import { hasApiKey, extractArguments } from '../engine/llm'
+import { hasModelConfig, extractArguments } from '../engine/llm'
 
 interface OutlinerProps {
   nodes: HierarchicalNode[]
@@ -532,7 +532,7 @@ export function Outliner({
     <div className="flex flex-col h-full">
       <div className="text-[10px] text-amber font-bold uppercase tracking-wider px-2 py-1 border-b border-border flex items-center justify-between">
         <span>Outline</span>
-        {hasApiKey() && (
+        {hasModelConfig() && (
           <button
             className="text-fg-dim hover:text-cyan font-mono text-[9px] uppercase"
             onClick={() => setShowExtract(!showExtract)}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { HistoryEntry } from '../engine/types';
 import { deleteEntry, clearHistory } from '../lib/history';
 
@@ -12,14 +13,21 @@ function gradeLabel(g: number): string {
 }
 
 export default function HistoryView({ entries, onLoad, onEntriesChange }: HistoryViewProps) {
+  const [error, setError] = useState<string | null>(null);
   const handleDelete = async (id: string) => {
-    await deleteEntry(id);
-    onEntriesChange(entries.filter((e) => e.id !== id));
+    try {
+      await deleteEntry(id);
+      onEntriesChange(entries.filter((e) => e.id !== id));
+      setError(null);
+    } catch { setError('Could not delete the saved adaptation. Please try again.'); }
   };
 
   const handleClearAll = async () => {
-    await clearHistory();
-    onEntriesChange([]);
+    try {
+      await clearHistory();
+      onEntriesChange([]);
+      setError(null);
+    } catch { setError('Could not clear history. Please try again.'); }
   };
 
   if (entries.length === 0) {
@@ -32,6 +40,7 @@ export default function HistoryView({ entries, onLoad, onEntriesChange }: Histor
 
   return (
     <div className="flex flex-col h-full">
+      {error && <p role="alert" className="px-4 py-2 text-[var(--color-error)]">{error}</p>}
       <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--color-border)]">
         <span className="text-[11px] uppercase tracking-wide text-[var(--color-text-secondary)]">
           {entries.length} adaptation{entries.length !== 1 ? 's' : ''}

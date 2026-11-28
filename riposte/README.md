@@ -57,7 +57,7 @@ npm install
 npm run dev
 ```
 
-No API key. No backend. Everything local.
+The argument editor and WASM analysis run locally without an API key. Optional argument extraction, gap suggestions, and relation inference use the provider selected in Settings. Ollama and LM Studio run these features locally without a key; Anthropic and other OpenAI-compatible servers are also supported. See [model setup](../shared/README.md).
 
 ## Stack
 

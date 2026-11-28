@@ -1,51 +1,17 @@
 import type { HierarchicalNode } from './types'
 
-const API_URL = 'https://api.anthropic.com/v1/messages'
-const MODEL = 'claude-sonnet-4-20250514'
+import { completeText, getModelConfig, modelReady } from '../../../shared/model-client.ts'
 
-function getApiKey(): string | null {
-  return localStorage.getItem('riposte_api_key')
+export function hasModelConfig(): boolean {
+  return modelReady(getModelConfig('riposte'))
 }
 
-export function setApiKey(key: string): void {
-  localStorage.setItem('riposte_api_key', key)
-}
-
-export function hasApiKey(): boolean {
-  return !!getApiKey()
-}
-
-async function callClaude(system: string, userMessage: string): Promise<string> {
-  const key = getApiKey()
-  if (!key) throw new Error('No API key configured. Set one in Settings.')
-
-  const resp = await fetch(API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 4096,
-      system,
-      messages: [{ role: 'user', content: userMessage }],
-    }),
-  })
-
-  if (!resp.ok) {
-    const err = await resp.text()
-    throw new Error(`Claude API error: ${resp.status} ${err}`)
-  }
-
-  const data = await resp.json()
-  return data.content[0].text
+async function callModel(system: string, userMessage: string): Promise<string> {
+  return completeText(getModelConfig('riposte'), system, userMessage)
 }
 
 /**
- * Strip markdown code fences and parse JSON from Claude's response.
+ * Strip markdown code fences and parse JSON from the model's response.
  */
 function parseJsonResponse<T>(raw: string): T {
   let cleaned = raw.trim()
@@ -70,7 +36,7 @@ function ensureIds(nodes: HierarchicalNode[]): HierarchicalNode[] {
 
 /**
  * Extract a hierarchical argument structure from raw text.
- * Claude parses the text into a tree of typed argument nodes.
+ * The selected model parses the text into a tree of typed argument nodes.
  */
 export async function extractArguments(
   text: string,
@@ -101,7 +67,7 @@ Respond with ONLY the JSON array. No explanation.`
   const userMessage = `Extract the argument structure from this ${domain} text:\n\n${text}`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     const parsed = parseJsonResponse<HierarchicalNode[]>(raw)
     return ensureIds(parsed)
   } catch (e) {
@@ -134,7 +100,7 @@ ${JSON.stringify(nodes, null, 2)}
 Identify all gaps, weak points, and missing critical questions.`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     return parseJsonResponse<string[]>(raw)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -196,7 +162,7 @@ Respond with ONLY the JSON array. No explanation.`
 ${JSON.stringify(flat, null, 2)}`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     return parseJsonResponse<{ sourceId: string; targetId: string; attackType: string }[]>(raw)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)

@@ -52,14 +52,10 @@ npm install
 npm run dev
 ```
 
-Needs a `.env` file:
+Open Model settings and select Ollama, LM Studio, another OpenAI-compatible server, or Anthropic. Enter the model name and save. Local servers do not require a key. The example works without any model configuration.
 
-```
-VITE_ANTHROPIC_API_KEY=your_key_here
-```
-
-No backend. Direct API calls only.
+Requests go directly from the browser to the selected endpoint. See [model setup](../shared/README.md) for local endpoints and browser-origin configuration. Use a model capable of following structured JSON instructions.
 
 ## Stack
 
-React 19, TypeScript, Vite 7, Tailwind CSS v4, Claude API via the Anthropic SDK. ~1.6K lines.
+React 19, TypeScript, Vite 7, Tailwind CSS v4; shared configurable model client.
