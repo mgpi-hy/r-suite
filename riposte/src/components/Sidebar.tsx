@@ -9,6 +9,7 @@ interface SidebarProps {
   onSelectCase: (id: string) => void
   onNewCase: (title: string, side: string, domain: string) => void
   onDeleteCase: (id: string) => void
+  onDuplicateCase: (id: string, flip: boolean) => void
 }
 
 function ago(iso: string): string {
@@ -20,7 +21,7 @@ function ago(iso: string): string {
   return new Date(iso).toLocaleDateString()
 }
 
-export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onNewCase, onDeleteCase }: SidebarProps) {
+export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onNewCase, onDeleteCase, onDuplicateCase }: SidebarProps) {
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
   const [side, setSide] = useState('aff')
@@ -72,7 +73,11 @@ export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onN
                 <button type="button" onClick={() => setConfirmDelete(null)}>[no]</button>
               </span>
             ) : (
-              <button type="button" className="rp-del" aria-label={`Delete ${c.title}`} onClick={() => setConfirmDelete(c.id)}>[del]</button>
+              <span className="rp-del">
+                <button type="button" title="Copy this case" aria-label={`Copy ${c.title}`} onClick={() => onDuplicateCase(c.id, false)}>[cp]</button>
+                <button type="button" title={`Copy as ${c.side === 'aff' ? 'neg' : 'aff'}`} aria-label={`Copy ${c.title} as the other side`} onClick={() => onDuplicateCase(c.id, true)}>[flip]</button>
+                <button type="button" aria-label={`Delete ${c.title}`} onClick={() => setConfirmDelete(c.id)}>[del]</button>
+              </span>
             )}
           </li>
         ))}

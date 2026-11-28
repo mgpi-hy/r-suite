@@ -19,7 +19,7 @@ import { useAnalysis } from './hooks/useAnalysis'
 import {
   initEngine, listCases, loadCase, saveCase, deleteCase as deleteCaseFromDb,
   getParadigmsForDomain, listCustomParadigms, saveCustomParadigm, analyze, applyParadigm,
-  findNode, updateNode, removeNode, flattenTree, createEmptyNode, mapNode,
+  findNode, removeNode, flattenTree, createEmptyNode, mapNode, locate, MAX_DEPTH,
 } from './engine/store'
 import { normalizeNodes, cloneNodes } from './engine/normalize'
 import { remapTypeToDomain, withDomainType } from './engine/nodeTypes'
@@ -51,6 +51,17 @@ function newCase(title: string, side: string, domain: string): Case {
   return { meta: { id: crypto.randomUUID(), title, domain, side, createdAt: now, updatedAt: now }, nodes, speeches: [] }
 }
 
+function treeHeight(n: HierarchicalNode): number {
+  return n.children.length ? 1 + Math.max(...n.children.map(treeHeight)) : 0
+}
+
+function readPrefs(): { view?: string; panel?: string } {
+  try { return JSON.parse(localStorage.getItem('riposte-ui') ?? '{}') } catch { return {} }
+}
+function writePrefs(p: { view: string; panel: string }) {
+  try { localStorage.setItem('riposte-ui', JSON.stringify(p)) } catch { /* optional */ }
+}
+
 function isTypingTarget(t: EventTarget | null) {
   return t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 }
@@ -61,8 +72,16 @@ function App() {
   const caseRef = useRef<Case | null>(null)
   const [caseList, setCaseList] = useState<CaseMetadata[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [activeView, setActiveView] = useState<ActiveView>('outline')
-  const [rightPanel, setRightPanel] = useState<RightPanel>('detail')
+  const [activeView, setActiveView] = useState<ActiveView>(() => {
+    const v = readPrefs().view as ActiveView
+    return VIEWS.includes(v) ? v : 'outline'
+  })
+  const [rightPanel, setRightPanel] = useState<RightPanel>(() => {
+    const p = readPrefs().panel as RightPanel
+    return PANELS.includes(p) ? p : 'detail'
+  })
+  const [findOpen, setFindOpen] = useState(false)
+  useEffect(() => { writePrefs({ view: activeView, panel: rightPanel }) }, [activeView, rightPanel])
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try { return localStorage.getItem('riposte-sidebar') !== 'closed' } catch { return true }
   })
@@ -119,6 +138,8 @@ function App() {
     err => setEngineState(err instanceof Error ? err.message : 'Failed to initialize the WASM engine'),
   ), [])
   useEffect(() => { void startEngine() }, [startEngine])
+  // Ask the browser not to evict cases under storage pressure. Best effort.
+  useEffect(() => { void navigator.storage?.persist?.().catch(() => false) }, [])
   const bootEngine = () => { setEngineState('loading'); void startEngine() }
 
   const openCase = useCallback((c: Case | null) => {
@@ -254,6 +275,45 @@ function App() {
     flash(clash ? 'Imported as a copy; the original case was left alone.' : `Imported "${c.meta.title}".`)
   }, [caseList, openCase, flash])
 
+  /** Copy a case (fresh ids throughout); `flip` makes it the other side's. */
+  const handleDuplicateCase = useCallback(async (id: string, flip = false) => {
+    if (caseRef.current) await saveCase(caseRef.current)
+    const src = id === caseRef.current?.meta.id ? caseRef.current : await loadCase(id)
+    if (!src) return
+    const now = new Date().toISOString()
+    const side = flip ? (src.meta.side === 'aff' ? 'neg' : 'aff') : src.meta.side
+    const copy: Case = {
+      meta: { ...src.meta, id: crypto.randomUUID(), side, title: `${src.meta.title} (${flip ? side : 'copy'})`, createdAt: now, updatedAt: now },
+      nodes: cloneNodes(src.nodes),
+      speeches: [],
+      logic: src.logic ? { ...src.logic, check: null } : undefined,
+    }
+    const meta = await saveCase(copy)
+    setCaseList(list => [meta, ...list])
+    openCase(copy)
+    flash(flip ? `Copied as ${side}. The round is not copied.` : 'Copied. The round is not copied.')
+  }, [openCase, flash])
+
+  /** Every case in one file, for moving browsers or keeping a backup. */
+  const exportAll = useCallback(async () => {
+    if (caseRef.current) await saveCase(caseRef.current)
+    const cases = (await Promise.all(caseList.map(m => loadCase(m.id)))).filter((c): c is Case => !!c)
+    const stamp = new Date().toISOString().slice(0, 10)
+    download(JSON.stringify({ kind: 'riposte.backup', version: 1, exported_at: new Date().toISOString(), cases }, null, 2), `riposte-backup-${stamp}.json`, 'application/json')
+    return `Saved ${cases.length} case${cases.length === 1 ? '' : 's'} to riposte-backup-${stamp}.json`
+  }, [caseList])
+
+  const handleImportMany = useCallback(async (incoming: Case[]) => {
+    const existing = new Set(caseList.map(m => m.id))
+    const metas: CaseMetadata[] = []
+    for (const c of incoming) {
+      const fresh = existing.has(c.meta.id) ? { ...c, meta: { ...c.meta, id: crypto.randomUUID(), title: `${c.meta.title} (restored)` } } : c
+      metas.push(await saveCase(fresh))
+    }
+    setCaseList(await listCases())
+    flash(`Restored ${metas.length} case${metas.length === 1 ? '' : 's'}; nothing was overwritten.`)
+  }, [caseList, flash])
+
   const handleChangeDomain = useCallback((next: string) => {
     commit(c => {
       if (c.meta.domain === next) return c
@@ -341,6 +401,13 @@ function App() {
         if (!(isUndo ? undo() : redo())) flash(isUndo ? 'Nothing to undo.' : 'Nothing to redo.')
         return
       }
+      if (mod && e.key.toLowerCase() === 'f' && !inDialog && !inCommand) {
+        e.preventDefault()
+        setActiveView('outline')
+        setFindOpen(true)
+        requestAnimationFrame(() => document.getElementById('rp-find-input')?.focus())
+        return
+      }
       if (e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
         e.preventDefault()
         setActiveView(VIEWS[Number(e.key) - 1])
@@ -419,7 +486,8 @@ function App() {
         return `${k.total} arguments · ${k.in} in · ${k.out} out · ${k.undecided} undecided · ${k.weak} weak · ${k.dead} dead`
       }
       case 'find': {
-        if (!c || !arg) return 'Usage: find <text>'
+        if (!arg) { setActiveView('outline'); setFindOpen(true); return null }
+        if (!c) return 'No case open.'
         const hit = flattenTree(c.nodes).find(r => r.node.label.toLowerCase().includes(arg.toLowerCase()))
         if (!hit) return `Nothing matches "${arg}".`
         setSelectedId(hit.node.id)
@@ -428,9 +496,22 @@ function App() {
       }
       case 'undo': return undo() ? null : 'Nothing to undo.'
       case 'redo': return redo() ? null : 'Nothing to redo.'
+      case 'duplicate':
+      case 'copy':
+        if (!c) return 'No case open.'
+        void handleDuplicateCase(c.meta.id)
+        return null
+      case 'flip':
+        if (!c) return 'No case open.'
+        void handleDuplicateCase(c.meta.id, true)
+        return null
+      case 'backup':
+        void exportAll().then(flash)
+        return null
       case 'export': {
+        if (arg === 'all') { void exportAll().then(flash); return null }
         const f = (arg || 'json') as 'md' | 'json' | 'docx' | 'receipt'
-        if (!['md', 'json', 'docx', 'receipt'].includes(f)) return 'Usage: export md|json|docx|receipt'
+        if (!['md', 'json', 'docx', 'receipt'].includes(f)) return 'Usage: export md|json|docx|receipt|all'
         void exportAs(f).then(flash)
         return null
       }
@@ -440,7 +521,7 @@ function App() {
       default:
         return undefined
     }
-  }, [caseList, commitMeta, exportAs, flash, handleChangeDomain, handleNewCase, handleSelectCase, paradigms, redo, speeches, summary, toggleWhatIf, undo, whatIf])
+  }, [caseList, commitMeta, exportAs, exportAll, flash, handleChangeDomain, handleDuplicateCase, handleNewCase, handleSelectCase, paradigms, redo, speeches, summary, toggleWhatIf, undo, whatIf])
 
   // ---- Render ----
   if (engineState === 'loading') {
@@ -500,6 +581,7 @@ function App() {
               onSelectCase={id => void handleSelectCase(id)}
               onNewCase={(t, s, d) => void handleNewCase(t, s, d)}
               onDeleteCase={id => void handleDeleteCase(id)}
+              onDuplicateCase={(id, flip) => void handleDuplicateCase(id, flip)}
             />
           </aside>
         )}
@@ -551,7 +633,7 @@ function App() {
 
               <div className="rp-view">
                 {activeView === 'outline' && flowProps && (
-                  <Outliner {...flowProps} onCommit={commitNodes} />
+                  <Outliner {...flowProps} onCommit={commitNodes} findOpen={findOpen} onCloseFind={() => setFindOpen(false)} />
                 )}
                 {activeView === 'flow' && flowProps && <FlowView {...flowProps} />}
                 {activeView === 'graph' && flowProps && <DependencyGraph {...flowProps} />}
@@ -631,10 +713,14 @@ function App() {
                 selectedNode={selectedNode}
                 onInsertBlock={block => {
                   const copy = cloneNodes(normalizeNodes(block))
-                  commit(c => (selectedId && findNode(c.nodes, selectedId)
-                    ? { ...c, nodes: updateNode(c.nodes, selectedId, { children: [...(findNode(c.nodes, selectedId)?.children ?? []), ...copy] }) }
+                  const c0 = caseRef.current
+                  const at = selectedId && c0 ? locate(c0.nodes, selectedId) : null
+                  // Nest under the selection only if the result stays within six levels.
+                  const fits = !!at && at.depth + 1 + Math.max(...copy.map(treeHeight)) <= MAX_DEPTH
+                  commit(c => (fits && selectedId
+                    ? { ...c, nodes: mapNode(c.nodes, selectedId, n => ({ ...n, children: [...n.children, ...copy] })) }
                     : { ...c, nodes: [...c.nodes, ...copy] }))
-                  flash(`Inserted ${copy.length} block${copy.length === 1 ? '' : 's'}.`)
+                  flash(at && !fits ? 'Too deep to nest there (six levels); added at the end of the case.' : `Inserted ${copy[0]?.label || 'block'}.`)
                 }}
               />
             )}
@@ -648,7 +734,7 @@ function App() {
         appName="riposte"
         panes={panes}
         onCommand={onCommand}
-        commandHelp="cases · open <n|title> · new <title> · rename <title> · side aff|neg · domain <id> · paradigm <id> · view outline|flow|graph · panel <name> · find <text> · keystone · status · whatif · undo · redo · export md|json|docx|receipt · import"
+        commandHelp="cases · open <n|title> · new <title> · copy · flip · rename <title> · side aff|neg · domain <id> · paradigm <id> · view outline|flow|graph · panel <name> · find <text> · keystone · status · whatif · undo · redo · export md|json|docx|receipt|all · backup · import"
         shortcuts={[
           {
             category: 'Outline',
@@ -673,6 +759,7 @@ function App() {
               { keys: ['Ctrl+Z', 'Ctrl+Shift+Z'], description: 'Undo / redo (per case)' },
               { keys: ['Alt+R'], description: 'What-If: cut or restore the current argument' },
               { keys: ['Esc'], description: 'Leave What-If' },
+              { keys: ['Ctrl+F'], description: 'Find in the outline (Enter next, Shift+Enter previous)' },
               { keys: ['Ctrl+S'], description: 'Save now (it also saves as you type)' },
             ],
           },
@@ -685,6 +772,9 @@ function App() {
         onClose={() => setDialog(null)}
         onExport={f => exportAs(f).then(flash)}
         onImport={c => void handleImport(c)}
+        onImportMany={cs => void handleImportMany(cs)}
+        onExportAll={() => exportAll().then(flash)}
+        caseCount={caseList.length}
       />
       <Settings isOpen={dialog === 'settings'} onClose={() => setDialog(null)} />
       <ParadigmEditor

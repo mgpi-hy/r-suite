@@ -25,9 +25,17 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
   const [confirming, setConfirming] = useState<string | null>(null)
   if (!node) {
     return (
-      <div className="rp-pad rp-dim">
-        <p>Select an argument to edit its type, text, source and links.</p>
-        <p>In the outline: <kbd>↑</kbd>/<kbd>↓</kbd> to move, <kbd>/</kbd> to type.</p>
+      <div className="rp-detail">
+        <div className="rp-section-head"><span>quick start</span></div>
+        <ol className="rp-list">
+          <li>Each line of the outline is one argument. A line nested under another supports it.</li>
+          <li><kbd>Enter</kbd> adds a line, <kbd>Tab</kbd> nests it, <kbd>/</kbd> at the start picks its type (value, contention, warrant, card…).</li>
+          <li>The verdict line names the keystone: the argument the most of your case rests on.</li>
+          <li><kbd>what-if</kbd> lets you cut arguments and watch what falls with them.</li>
+          <li>In <kbd>round</kbd>, enter the other side's speeches and what each argument answers. Answered arguments go out.</li>
+          <li><kbd>logic</kbd> checks formalized arguments for contradictions with Z3.</li>
+        </ol>
+        <p className="rp-hint">Select an argument to edit its text, type, card, source and links. <kbd>?</kbd> lists every key; <kbd>:</kbd> opens the command line.</p>
       </div>
     )
   }

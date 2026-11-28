@@ -3,7 +3,7 @@ import type { HierarchicalNode, SpeechEntry } from '../engine/types'
 import type { Summary } from '../engine/summary'
 import { labelOf } from '../engine/summary'
 import {
-  MAX_DEPTH, createEmptyNode, findNode, indent, insertAfter, insertAfterMany, locate, moveAmongSiblings,
+  MAX_DEPTH, createEmptyNode, findNode, indent, pathTo, insertAfter, insertAfterMany, locate, moveAmongSiblings,
   outdent, prependChild, appendChild, removeNode, updateNode, visibleRows, type VisibleRow,
 } from '../engine/tree'
 import { getSlashCommands, type SlashCommand } from '../engine/domains'
@@ -20,6 +20,9 @@ interface OutlinerProps {
   onSelect: (id: string | null) => void
   onCommit: (nodes: HierarchicalNode[], coalesceKey?: string) => void
   onToggleRemove: (id: string) => void
+  /** Find bar (Ctrl+F): open state is owned by the app. */
+  findOpen?: boolean
+  onCloseFind?: () => void
 }
 
 type FocusRequest = { id: string; caret: 'end' | 'start' } | null
@@ -46,7 +49,7 @@ function matchCommands(commands: SlashCommand[], text: string): SlashCommand[] {
 
 export function Outliner({
   nodes, speeches, domain, summary, selectedId, isWhatIfActive, removedNodeIds,
-  onSelect, onCommit, onToggleRemove,
+  onSelect, onCommit, onToggleRemove, findOpen = false, onCloseFind,
 }: OutlinerProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [focusReq, setFocusReq] = useState<FocusRequest>(null)
@@ -54,6 +57,29 @@ export function Outliner({
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const commands = useMemo(() => getSlashCommands(domain), [domain])
   const rows = useMemo(() => visibleRows(nodes, collapsed), [nodes, collapsed])
+  const [query, setQuery] = useState('')
+  const q = findOpen ? query.trim().toLowerCase() : ''
+  const matches = useMemo(() => {
+    if (!q) return [] as string[]
+    const hit = (n: HierarchicalNode) => [n.label, n.body ?? '', n.source ?? ''].some(t => t.toLowerCase().includes(q))
+    const out: string[] = []
+    const walk = (list: HierarchicalNode[]) => { for (const n of list) { if (hit(n)) out.push(n.id); walk(n.children) } }
+    walk(nodes)
+    return out
+  }, [nodes, q])
+  const matchSet = useMemo(() => new Set(matches), [matches])
+
+  /** Jump to the next match after the selection, opening folded parents. */
+  function jump(dir: 1 | -1) {
+    if (!matches.length) return
+    const at = selectedId ? matches.indexOf(selectedId) : -1
+    const id = matches[(at + dir + matches.length) % matches.length]
+    const path = pathTo(nodes, id).slice(0, -1).map(n => n.id)
+    setCollapsed(prev => { const next = new Set(prev); for (const p of path) next.delete(p); return next })
+    onSelect(id)
+    const el = () => inputs.current.get(id)
+    requestAnimationFrame(() => el()?.scrollIntoView({ block: 'center' }))
+  }
 
   useEffect(() => {
     if (!focusReq) return
@@ -233,6 +259,24 @@ export function Outliner({
   }
 
   return (
+    <>
+    {findOpen && (
+      <form className="rp-find" role="search" onSubmit={e => { e.preventDefault(); jump(1) }}>
+        <label htmlFor="rp-find-input">find</label>
+        <input
+          id="rp-find-input" value={query} autoFocus placeholder="text, body or source…"
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { e.preventDefault(); onCloseFind?.() }
+            if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); jump(-1) }
+          }}
+        />
+        <span className="rp-dim">{q ? `${matches.length ? (selectedId && matchSet.has(selectedId) ? matches.indexOf(selectedId) + 1 : 0) : 0}/${matches.length}` : ''}</span>
+        <button type="button" className="rp-btn-inline" onClick={() => jump(-1)} disabled={!matches.length}>[prev]</button>
+        <button type="submit" className="rp-btn-inline" disabled={!matches.length}>[next]</button>
+        <button type="button" className="rp-btn-inline" onClick={onCloseFind}>[esc]</button>
+      </form>
+    )}
     <div className="rp-outline" role="tree" aria-label="Case outline">
       {rows.map((row, i) => {
         const { node } = row
@@ -256,10 +300,14 @@ export function Outliner({
               f?.removed ? 'is-removed' : '',
               f?.dead ? 'is-dead' : '',
               f?.keystone ? 'is-keystone' : '',
+              matchSet.has(node.id) ? 'is-match' : '',
             ].filter(Boolean).join(' ')}
             onClick={() => onSelect(node.id)}
           >
             <span className={`rp-glyph ${st.cls}`} title={st.title}>{st.glyph}</span>
+            <span className="rp-type" style={{ color: typeColor(node, domain) }} title="Type: start the line with / to change">
+              {typeLabel(node, domain)}
+            </span>
             <span className="rp-guide" aria-hidden="true">{guide}</span>
             <button
               type="button"
@@ -270,9 +318,6 @@ export function Outliner({
             >
               {node.children.length ? (isCollapsed ? '▸' : '▾') : ' '}
             </button>
-            <span className="rp-type" style={{ color: typeColor(node, domain) }} title="Type: start the line with / to change">
-              {typeLabel(node, domain)}
-            </span>
             <input
               ref={el => { if (el) inputs.current.set(node.id, el); else inputs.current.delete(node.id) }}
               data-outline-row={node.id}
@@ -329,6 +374,7 @@ export function Outliner({
         )
       })}
     </div>
+    </>
   )
 }
 

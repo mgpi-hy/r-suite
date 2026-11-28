@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Case, EngineResult, ParadigmPreset } from '../engine/types'
-import { analyze, applyParadigm, isEngineReady } from '../engine/store'
+import { analyze, applyParadigm, isEngineReady, countNodes } from '../engine/store'
 import { activeConflicts } from '../logic/wmt'
 
 export interface AnalysisState {
@@ -36,6 +36,10 @@ export function useAnalysis(
 
   useEffect(() => {
     if (!nodes || !caseId || !domain || !isEngineReady()) return
+    // Keystone search is quadratic in the case size: on big cases, wait for a
+    // real pause in typing before re-running it.
+    const size = countNodes(nodes) + (speeches ?? []).reduce((n, s) => n + countNodes(s.nodes), 0)
+    const delay = size > 400 ? 450 : size > 200 ? 250 : 120
     const timer = setTimeout(() => {
       const paradigmOk = applyParadigm(paradigm, customParadigms)
       if (!paradigmOk) applyParadigm('tabula_rasa')
@@ -49,7 +53,7 @@ export function useAnalysis(
       } catch (err) {
         setState(s => ({ ...s, error: err instanceof Error ? err.message : String(err), paradigmRejected: !paradigmOk }))
       }
-    }, 120)
+    }, delay)
     return () => clearTimeout(timer)
   }, [nodes, speeches, conflicts, caseId, domain, paradigm, customParadigms, removed, throughSpeech])
 

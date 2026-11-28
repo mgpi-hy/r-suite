@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { HierarchicalNode, Block } from '../engine/types'
-import { listBlocks, saveBlock, deleteBlock } from '../engine/store'
+import { listBlocks, saveBlock, deleteBlock, countNodes } from '../engine/store'
+import { starterBlocks } from '../engine/starterBlocks'
+import { getDomain } from '../engine/domains'
 
 interface BlockLibraryProps {
   domain: string
@@ -8,30 +10,19 @@ interface BlockLibraryProps {
   onInsertBlock: (nodes: HierarchicalNode[]) => void
 }
 
-function countNodes(nodes: HierarchicalNode[]): number {
-  let count = 0
-  for (const n of nodes) {
-    count += 1 + countNodes(n.children)
-  }
-  return count
-}
-
-export function BlockLibrary({
-  domain,
-  selectedNode,
-  onInsertBlock,
-}: BlockLibraryProps) {
+/**
+ * Reusable subtrees: the format's built-in templates, and blocks you save
+ * from your own cases (answers you give every round, framework shells).
+ * Inserting goes under the selected argument, or at the end of the case.
+ */
+export function BlockLibrary({ domain, selectedNode, onInsertBlock }: BlockLibraryProps) {
   const [blocks, setBlocks] = useState<Block[]>([])
   const [search, setSearch] = useState('')
-  const [showSaveForm, setShowSaveForm] = useState(false)
-  const [saveName, setSaveName] = useState('')
-  const [saveCategory, setSaveCategory] = useState('')
-  const [saveTags, setSaveTags] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [name, setName] = useState('')
+  const [category, setCategory] = useState('')
+  const [tags, setTags] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
-
-  async function loadBlocks() {
-    setBlocks(await listBlocks())
-  }
 
   useEffect(() => {
     let live = true
@@ -39,207 +30,86 @@ export function BlockLibrary({
     return () => { live = false }
   }, [])
 
-  const filtered = blocks
+  const q = search.trim().toLowerCase()
+  const mine = blocks
     .filter(b => b.domain === domain)
-    .filter(b => {
-      if (!search.trim()) return true
-      const q = search.toLowerCase()
-      return (
-        b.name.toLowerCase().includes(q) ||
-        b.category.toLowerCase().includes(q) ||
-        b.tags.some(t => t.toLowerCase().includes(q))
-      )
-    })
+    .filter(b => !q || b.name.toLowerCase().includes(q) || b.category.toLowerCase().includes(q) || b.tags.some(t => t.toLowerCase().includes(q)))
+  const templates = starterBlocks(domain).filter(t => !q || t.name.toLowerCase().includes(q) || t.note.includes(q))
+  const target = selectedNode ? `under "${selectedNode.label || '(untitled)'}"` : 'at the end of the case'
 
-  // The caller copies the block with fresh ids (attacks inside it follow the copy).
-  function handleInsert(block: Block) {
-    onInsertBlock(block.nodes)
-  }
-
-  async function handleSave() {
-    if (!selectedNode || !saveName.trim()) return
-
-
-    const block: Block = {
+  async function save() {
+    if (!selectedNode || !name.trim()) return
+    await saveBlock({
       id: crypto.randomUUID(),
-      name: saveName.trim(),
+      name: name.trim(),
       domain,
-      category: saveCategory.trim() || 'uncategorized',
-      tags: saveTags
-        .split(',')
-        .map(t => t.trim())
-        .filter(Boolean),
+      category: category.trim() || 'uncategorized',
+      tags: tags.split(',').map(t => t.trim()).filter(Boolean),
       nodes: [structuredClone(selectedNode)],
       createdAt: new Date().toISOString(),
-    }
-
-    await saveBlock(block)
-    setSaveName('')
-    setSaveCategory('')
-    setSaveTags('')
-    setShowSaveForm(false)
-    await loadBlocks()
+    })
+    setName(''); setCategory(''); setTags(''); setSaving(false)
+    setBlocks(await listBlocks())
   }
 
-  async function handleDelete(blockId: string) {
-    await deleteBlock(blockId)
+  async function remove(id: string) {
+    await deleteBlock(id)
     setConfirmDelete(null)
-    await loadBlocks()
+    setBlocks(await listBlocks())
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="px-2 py-2 border-b border-border">
-        <span className="text-[10px] text-amber font-bold uppercase tracking-wider">
-          Block Library
-        </span>
-      </div>
+    <div className="rp-detail">
+      <p className="rp-hint">Insert puts a block {target}.</p>
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="filter blocks…" aria-label="Filter blocks" />
 
-      {/* Search */}
-      <div className="px-2 py-1 border-b border-border">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
-          placeholder="Filter by name, category, tag..."
-        />
-      </div>
+      <details className="rp-section" open>
+        <summary><span>{getDomain(domain).name} templates</span><span className="rp-dim">{templates.length}</span></summary>
+        <ul className="rp-list" style={{ listStyle: 'none', paddingLeft: 0 }}>
+          {templates.map(t => (
+            <li key={t.id}>
+              <button type="button" className="rp-btn" onClick={() => onInsertBlock(t.build())}>insert</button> {t.name}
+              <span className="rp-dim"> · {t.note}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
 
-      {/* Save as Block */}
-      <div className="px-2 py-1 border-b border-border">
-        {!showSaveForm ? (
-          <button
-            className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5 font-mono w-full"
-            onClick={() => setShowSaveForm(true)}
-            disabled={!selectedNode}
-            title={selectedNode ? `Save "${selectedNode.label}" as block` : 'Select a node first'}
-          >
-            {selectedNode ? '[+ save as block]' : '[select node first]'}
+      <details className="rp-section" open>
+        <summary><span>your blocks</span><span className="rp-dim">{mine.length}</span></summary>
+        {!saving ? (
+          <button type="button" className="rp-btn" disabled={!selectedNode} onClick={() => { setSaving(true); setName(selectedNode?.label ?? '') }}>
+            {selectedNode ? 'save the selected argument as a block' : 'select an argument to save it as a block'}
           </button>
         ) : (
-          <div className="space-y-1.5 py-1">
-            <input
-              type="text"
-              value={saveName}
-              onChange={(e) => setSaveName(e.target.value)}
-              className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
-              placeholder="Block name"
-              autoFocus
-            />
-            <input
-              type="text"
-              value={saveCategory}
-              onChange={(e) => setSaveCategory(e.target.value)}
-              className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
-              placeholder="Category"
-            />
-            <input
-              type="text"
-              value={saveTags}
-              onChange={(e) => setSaveTags(e.target.value)}
-              className="w-full text-xs text-fg bg-bg-secondary border border-border px-2 py-1 outline-none focus:border-cyan font-mono"
-              placeholder="Tags (comma-separated)"
-            />
-            <div className="flex gap-1">
-              <button
-                className="flex-1 text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5 font-mono"
-                onClick={handleSave}
-              >
-                Save
-              </button>
-              <button
-                className="flex-1 text-[10px] text-fg-dim hover:text-fg uppercase tracking-wider border border-border px-2 py-0.5 font-mono"
-                onClick={() => {
-                  setShowSaveForm(false)
-                  setSaveName('')
-                  setSaveCategory('')
-                  setSaveTags('')
-                }}
-              >
-                Cancel
-              </button>
+          <form className="rp-form" style={{ paddingLeft: 0 }} onSubmit={e => { e.preventDefault(); void save() }}>
+            <label className="rp-field"><span>name</span><input value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
+            <label className="rp-field"><span>category</span><input value={category} onChange={e => setCategory(e.target.value)} placeholder="framework, DA, T, answers…" /></label>
+            <label className="rp-field"><span>tags</span><input value={tags} onChange={e => setTags(e.target.value)} placeholder="comma, separated" /></label>
+            <div className="rp-row-buttons">
+              <button type="submit" className="rp-btn" disabled={!name.trim()}>save</button>
+              <button type="button" className="rp-btn-inline" onClick={() => setSaving(false)}>[cancel]</button>
             </div>
-          </div>
+          </form>
         )}
-      </div>
-
-      {/* Block List */}
-      <div className="flex-1 overflow-y-auto">
-        {filtered.map(block => (
-          <div
-            key={block.id}
-            className="px-2 py-1.5 border-b border-border group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-fg font-mono truncate">
-                {block.name}
-              </span>
-              <span className="text-[9px] text-fg-dim font-mono flex-shrink-0 ml-1">
-                {countNodes(block.nodes)}n
-              </span>
-            </div>
-
-            {block.category && (
-              <div className="text-[9px] text-fg-dim font-mono">
-                {block.category}
-              </div>
-            )}
-
-            {block.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-0.5">
-                {block.tags.map((tag, i) => (
-                  <span
-                    key={i}
-                    className="text-[9px] text-cyan font-mono border border-border px-1"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            <div className="flex gap-1 mt-1">
-              <button
-                className="text-[10px] text-cyan hover:text-fg-bright uppercase tracking-wider border border-border px-2 py-0.5 font-mono"
-                onClick={() => handleInsert(block)}
-              >
-                Insert
-              </button>
-              {confirmDelete === block.id ? (
+        <ul className="rp-list" style={{ listStyle: 'none', paddingLeft: 0 }}>
+          {mine.map(b => (
+            <li key={b.id}>
+              <button type="button" className="rp-btn" onClick={() => onInsertBlock(b.nodes)}>insert</button> {b.name}
+              <span className="rp-dim"> · {b.category} · {countNodes(b.nodes)} args{b.tags.length ? ` · ${b.tags.join(', ')}` : ''}</span>{' '}
+              {confirmDelete === b.id ? (
                 <>
-                  <button
-                    className="text-[10px] text-blood font-mono"
-                    onClick={() => handleDelete(block.id)}
-                  >
-                    [yes]
-                  </button>
-                  <button
-                    className="text-[10px] text-fg-dim font-mono"
-                    onClick={() => setConfirmDelete(null)}
-                  >
-                    [no]
-                  </button>
+                  <button type="button" className="rp-out" onClick={() => void remove(b.id)}>[delete]</button>{' '}
+                  <button type="button" className="rp-btn-inline" onClick={() => setConfirmDelete(null)}>[keep]</button>
                 </>
               ) : (
-                <button
-                  className="text-[10px] text-fg-dim hover:text-blood uppercase tracking-wider font-mono opacity-0 group-hover:opacity-100"
-                  onClick={() => setConfirmDelete(block.id)}
-                >
-                  [del]
-                </button>
+                <button type="button" className="rp-btn-inline" onClick={() => setConfirmDelete(b.id)}>[del]</button>
               )}
-            </div>
-          </div>
-        ))}
-
-        {filtered.length === 0 && (
-          <div className="text-xs text-fg-dim p-4 text-center font-mono">
-            {blocks.length === 0 ? 'No blocks saved' : 'No blocks match filter'}
-          </div>
-        )}
-      </div>
+            </li>
+          ))}
+          {mine.length === 0 && <li className="rp-dim">{blocks.length ? 'none match' : 'none saved yet'}</li>}
+        </ul>
+      </details>
     </div>
   )
 }
