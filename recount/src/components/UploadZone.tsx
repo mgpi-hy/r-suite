@@ -16,8 +16,8 @@ const PLATFORMS: { id: Platform; label: string; hint: string }[] = [
   { id: 'google', label: 'Google', hint: 'drop your google takeout zip or folder' },
   { id: 'chatgpt', label: 'ChatGPT', hint: 'drop your chatgpt export zip or folder (contains conversations*.json)' },
   { id: 'claude', label: 'Claude', hint: 'drop your claude export zip or folder (contains conversations.json)' },
-  { id: 'amazon', label: 'Amazon', hint: 'drop your amazon order history export (coming soon)' },
-  { id: 'tumblr', label: 'Tumblr', hint: 'drop your tumblr export (coming soon)' },
+  { id: 'amazon', label: 'Amazon', hint: 'drop an Amazon order CSV (Order Date and Title columns)' },
+  { id: 'tumblr', label: 'Tumblr', hint: 'drop Tumblr posts JSON (array or posts wrapper; HTML-only exports are not supported)' },
 ];
 
 export default function UploadZone({
@@ -84,11 +84,12 @@ export default function UploadZone({
 
       try {
         // Try to read as directory entries first (supports folder drops)
+        const flatFiles = Array.from(e.dataTransfer.files);
         let files = await readDroppedItems(e.dataTransfer.items, setStatus);
 
         // Fallback to flat file list if entry API didn't work
         if (files.length === 0) {
-          files = Array.from(e.dataTransfer.files);
+          files = flatFiles;
         }
 
         if (files.length === 0) {

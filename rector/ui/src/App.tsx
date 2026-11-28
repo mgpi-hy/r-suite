@@ -183,6 +183,10 @@ function App() {
 
   // Submit task
   const handleSubmit = useCallback((task: string) => {
+    if (!socketRef.current?.send({ action: 'submit', task })) {
+      setState(prev => ({ ...prev, error: 'Not connected. Wait for reconnection and submit again.' }));
+      return;
+    }
     setState((prev) => ({
       ...initialPipelineState(),
       connected: prev.connected,
@@ -190,12 +194,14 @@ function App() {
       currentTask: task,
       startedAt: Date.now(),
     }));
-    socketRef.current?.send({ action: 'submit', task });
   }, []);
 
   // Cancel task
   const handleCancel = useCallback(() => {
-    socketRef.current?.send({ action: 'cancel' });
+    if (!socketRef.current?.send({ action: 'cancel' })) {
+      setState(prev => ({ ...prev, error: 'Cancellation was not sent: the connection is unavailable.' }));
+      return;
+    }
     setState((prev) => ({ ...prev, running: false }));
   }, []);
 

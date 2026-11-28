@@ -45,7 +45,7 @@ SPECIALIST OUTPUTS:
 
 
 def integrate(task, workspace_summary, track_results, specialist_outputs,
-              tools=None, model="sonnet"):
+              tools=None, model="sonnet", project_dir=None):
     """
     Produce the final output. Returns the integrator's response string.
     """
@@ -62,7 +62,7 @@ def integrate(task, workspace_summary, track_results, specialist_outputs,
     )
 
     if tools:
-        return call_with_tools(model, system, task, tools=tools, max_tokens=8192)
+        return call_with_tools(model, system, task, tools=tools, max_tokens=8192, project_dir=project_dir)
     else:
         return call(model, system, task, max_tokens=4096)
 

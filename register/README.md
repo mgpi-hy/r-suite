@@ -4,7 +4,7 @@ Adaptive content engine for teachers. Part of the [R-Suite](../) monorepo.
 
 ## What it does
 
-You paste text, set a target reading level and the actual age of your students, pick up to 3 skills, and Register rewrites the content using Claude. The output preserves meaning while adjusting readability, vocabulary, sentence structure, and scaffolding to match where your students actually are.
+You paste text, set a target reading level and the actual age of your students, pick up to 3 skills, and Register rewrites the content using your selected local or hosted model. The output preserves meaning while adjusting readability, vocabulary, sentence structure, and scaffolding to match where your students actually are.
 
 The key architectural decision: grade level and age are separate inputs. A 17-year-old reading at a 3rd grade level is not a 3rd grader. The prompt treats them differently. That distinction is load-bearing; collapsing it produces content that is either condescending or inaccessible.
 
@@ -42,14 +42,19 @@ npm install
 npm run dev
 ```
 
-Needs a `.env` file:
+In a second terminal, start the backend:
 
-```
-VITE_ANTHROPIC_API_KEY=your_key_here
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r server/requirements.txt
+python server/server.py
 ```
 
-The key goes directly to Anthropic's API from the browser. Do not deploy this publicly without adding a backend proxy.
+Open Settings, choose a provider, and enter a model name. Ollama and LM Studio work without an API key. Other OpenAI-compatible servers and Anthropic are supported; Claude Code CLI is an explicit option when installed. There is no automatic provider fallback. The development frontend proxies `/api` to `127.0.0.1:8000`; production hosting must provide the same route.
+
+See [model setup](../shared/README.md). Keep the backend bound to loopback for personal use.
 
 ## Stack
 
-React 19, TypeScript, Vite 7, Tailwind CSS v4. Claude API via direct SDK calls (`claude-sonnet-4-20250514`). Fully client-side; no backend. ~2.3K lines.
+React 19, TypeScript, Vite 7, Tailwind CSS v4; FastAPI backend; IndexedDB history. Model requests use the configured backend.

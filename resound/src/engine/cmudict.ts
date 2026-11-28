@@ -12,7 +12,9 @@ export async function loadCMUDict(url: string): Promise<Map<string, string[][]>>
     throw new Error(`Failed to fetch CMU dictionary: ${response.status} ${response.statusText}`);
   }
   const text = await response.text();
-  return parseCMUDict(text);
+  const dict = parseCMUDict(text);
+  if (dict.size === 0) throw new Error('The dictionary file contains no valid pronunciations. Check the file and retry.');
+  return dict;
 }
 
 /**
@@ -43,6 +45,7 @@ export function parseCMUDict(text: string): Map<string, string[][]> {
     }
 
     const phonemes = parts.slice(1);
+    if (!phonemes.every(p => /^(?:AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)[012]$|^(?:B|CH|D|DH|F|G|HH|JH|K|L|M|N|NG|P|R|S|SH|T|TH|V|W|Y|Z|ZH)$/.test(p))) continue;
 
     const existing = dict.get(word);
     if (existing) {

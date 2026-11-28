@@ -42,7 +42,7 @@ function App() {
 
   // Load history on mount
   useEffect(() => {
-    loadEntries().then(setHistoryEntries);
+    loadEntries().then(setHistoryEntries).catch(() => setWarnings(['History could not be loaded. Browser storage may be unavailable.']));
   }, []);
 
   const handlePresetChange = useCallback((presetId: string) => {
@@ -109,8 +109,12 @@ function App() {
           request,
           response,
         };
-        await saveEntry(entry);
-        setHistoryEntries((prev) => [entry, ...prev].slice(0, 100));
+        try {
+          await saveEntry(entry);
+          setHistoryEntries((prev) => [entry, ...prev].slice(0, 100));
+        } catch {
+          setWarnings(prev => [...prev, 'Adaptation generated, but history could not be saved. Export it before closing.']);
+        }
       }
     } catch {
       setWarnings((prev) => [...prev, 'Failed to connect to backend.']);

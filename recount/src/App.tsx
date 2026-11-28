@@ -126,17 +126,12 @@ export default function App() {
   return (
     <div className="project-app w-full bg-bg">
       {/* Top bar */}
-      <TuiHeader appName="recount"><div className="flex items-baseline gap-3">
-
-          <span className="text-fg-dim text-xs tracking-wider">
-            personal data archaeology
-          </span>
-        </div>
+      <TuiHeader appName="recount"><span className="text-fg-dim">personal data archaeology</span>
         <div className="flex items-center gap-4">
           {hasDashboard && (
             <button
               onClick={() => setShowUpload(!showUpload)}
-              className="text-xs text-pine hover:text-pine-bright uppercase tracking-widest cursor-pointer"
+              className="tui-button"
             >
               {showUpload ? 'view dashboard' : '+ add platform'}
             </button>
@@ -144,7 +139,7 @@ export default function App() {
           {hasDashboard && (
             <button
               onClick={handleClearData}
-              className="text-xs text-blood hover:text-blood/80 uppercase tracking-widest cursor-pointer"
+              className="tui-button"
             >
               clear data
             </button>
@@ -165,7 +160,7 @@ export default function App() {
             {!hasDashboard && (
               <div className="mb-7">
                 <h2 className="text-amber text-sm font-bold tracking-[0.3em] uppercase mb-2">
-                  # Explore your data
+                  Explore your data
                 </h2>
                 <p className="text-fg-dim text-xs tracking-[0.2em] uppercase">
                   Import an archive, then explore its patterns.

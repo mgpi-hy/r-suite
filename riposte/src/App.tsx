@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { TuiShell, TuiHeader } from './components/TuiShell'
+import { TuiShell, TuiHeader, TuiTabs, type TuiKey } from './components/TuiShell'
 import { Outliner } from './components/Outliner'
 import { FlowView } from './components/FlowView'
 import { DependencyGraph } from './components/DependencyGraph'
@@ -523,6 +523,18 @@ function App() {
     }
   }, [caseList, commitMeta, exportAs, exportAll, flash, handleChangeDomain, handleDuplicateCase, handleNewCase, handleSelectCase, paradigms, redo, speeches, summary, toggleWhatIf, undo, whatIf])
 
+  // ---- Function-key row (the shell fires F-keys from anywhere) ----
+  const fkeys = useMemo<TuiKey[]>(() => [
+    { key: 'F2', label: 'rename', run: () => { const t = document.querySelector<HTMLInputElement>('.rp-title'); t?.focus(); t?.select() } },
+    { key: 'F3', label: 'find', run: () => { setActiveView('outline'); setFindOpen(true); requestAnimationFrame(() => document.getElementById('rp-find-input')?.focus()) } },
+    { key: 'F4', label: 'what-if', run: () => toggleWhatIf() },
+    { key: 'F7', label: 'round', run: () => setRightPanel('round') },
+    { key: 'F8', label: 'logic', run: () => setRightPanel('logic') },
+    { key: 'F9', label: 'export', run: () => setDialog('export') },
+    { key: '/', label: 'type' },
+    { key: 'Tab', label: 'nest' },
+  ], [toggleWhatIf])
+
   // ---- Render ----
   if (engineState === 'loading') {
     return <div className="rp-boot">riposte: starting the flowthrough engine…</div>
@@ -551,13 +563,8 @@ function App() {
   return (
     <div className="project-app rp-app">
       <TuiHeader appName="riposte">
-        <nav className="rp-tabs" aria-label="View">
-          {VIEWS.map((v, i) => (
-            <button key={v} type="button" aria-pressed={activeView === v} onClick={() => setActiveView(v)}>
-              {v}<kbd>^{i + 1}</kbd>
-            </button>
-          ))}
-        </nav>
+        <TuiTabs label="View" active={activeView} onSelect={setActiveView}
+          tabs={VIEWS.map((v, i) => ({ id: v, label: v, hint: `Ctrl+${i + 1}` }))} />
         <div className="rp-header-actions">
           <button type="button" aria-pressed={whatIf} className={whatIf ? 'rp-warn' : ''} onClick={() => toggleWhatIf()} title="Cut arguments and watch what falls">
             what-if{whatIf && removed.size > 0 ? ` (${removed.size})` : ''}
@@ -648,13 +655,10 @@ function App() {
         </section>
 
         <aside className="rp-panel" ref={panelRef} tabIndex={-1} aria-label="Panel">
-          <nav className="rp-panel-tabs" aria-label="Panel">
-            {PANELS.map((p, i) => (
-              <button key={p} type="button" aria-pressed={rightPanel === p} onClick={() => setRightPanel(p)} title={`Alt+${i + 1}`}>
-                {p}
-              </button>
-            ))}
-          </nav>
+          <div className="rp-panel-tabs">
+            <TuiTabs label="Panel" active={rightPanel} onSelect={setRightPanel}
+              tabs={PANELS.map((p, i) => ({ id: p, label: p, hint: `Alt+${i + 1}` }))} />
+          </div>
           <div className="rp-panel-body">
             {rightPanel === 'detail' && (
               <NodeDetail
@@ -734,6 +738,7 @@ function App() {
         appName="riposte"
         panes={panes}
         onCommand={onCommand}
+        keys={fkeys}
         commandHelp="cases · open <n|title> · new <title> · copy · flip · rename <title> · side aff|neg · domain <id> · paradigm <id> · view outline|flow|graph · panel <name> · find <text> · keystone · status · whatif · undo · redo · export md|json|docx|receipt|all · backup · import"
         shortcuts={[
           {

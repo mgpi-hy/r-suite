@@ -179,7 +179,7 @@ def build_prompt(specialist_name, mode, workspace_summary, memory_context,
 
 
 def fire(specialist_name, mode, task, workspace_summary, memory_context,
-         tools=None, model="sonnet", plan="", prior_outputs="", sensor_tags=""):
+         tools=None, model="sonnet", plan="", prior_outputs="", sensor_tags="", project_dir=None):
     """
     Fire a specialist. Returns its output string.
 
@@ -198,6 +198,7 @@ def fire(specialist_name, mode, task, workspace_summary, memory_context,
         return call_with_tools(
             model, system, task,
             tools=tools,
+            project_dir=project_dir,
             max_tokens=spec["max_tokens"],
             timeout=timeout,
         )

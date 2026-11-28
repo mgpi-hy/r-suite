@@ -3,7 +3,7 @@ import type { Case, HierarchicalNode } from '../engine/types'
 import { findNode, mapNode } from '../engine/tree'
 import { saveCase } from '../engine/store'
 import { labelOf } from '../engine/summary'
-import { hasApiKey, completeText } from '../engine/llm'
+import { hasModelConfig, completeText } from '../engine/llm'
 import {
   allCaseNodes, buildIR, checkCase, emptyLogic, enableSolver, formalizationPrompt, irKey,
   parseFormalization, solverAvailable, type ParsedFormalization,
@@ -71,8 +71,8 @@ export function LogicPanel({ currentCase, selectedNode, onSelect, onCommit }: Lo
     }
   }
 
-  async function askClaude(prompt: string, nodes: HierarchicalNode[]) {
-    setBusy('claude')
+  async function askModel(prompt: string, nodes: HierarchicalNode[]) {
+    setBusy('model')
     setError(null)
     try {
       const text = await completeText('You formalize claims for a logic checker. Reply with the JSON object only.', prompt)
@@ -146,12 +146,12 @@ export function LogicPanel({ currentCase, selectedNode, onSelect, onCommit }: Lo
         <div className="rp-card">
           <div className="rp-section-head"><span>1 · formalize {stage.nodes.length} argument{stage.nodes.length === 1 ? '' : 's'}</span>
             <button type="button" className="rp-btn-inline" onClick={() => setStage({ kind: 'idle' })}>[cancel]</button></div>
-          <p className="rp-hint">Send this prompt to a model{hasApiKey() ? ' (or ask Claude directly)' : ''}, then paste its JSON reply below.</p>
+          <p className="rp-hint">Send this prompt to a model{hasModelConfig() ? ' (or ask your configured model directly)' : ''}, then paste its JSON reply below.</p>
           <div className="rp-row-buttons">
             <button type="button" className="rp-btn" onClick={() => void navigator.clipboard.writeText(stage.prompt)}>copy prompt</button>
-            {hasApiKey() && (
-              <button type="button" className="rp-btn" disabled={!!busy} onClick={() => void askClaude(stage.prompt, stage.nodes)}>
-                {busy === 'claude' ? 'asking claude…' : 'ask claude'}
+            {hasModelConfig() && (
+              <button type="button" className="rp-btn" disabled={!!busy} onClick={() => void askModel(stage.prompt, stage.nodes)}>
+                {busy === 'model' ? 'asking the model…' : 'ask the model'}
               </button>
             )}
           </div>

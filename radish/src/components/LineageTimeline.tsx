@@ -1,5 +1,5 @@
 import type { EtymologyStage } from '../engine/types'
-import { FAMILY_COLORS, FAMILY_COLORS_LIGHT } from '../engine/types'
+import { FAMILY_COLORS } from '../engine/types'
 
 interface LineageTimelineProps {
   stages: EtymologyStage[]
@@ -28,7 +28,6 @@ export function LineageTimeline({ stages, onStageClick, selectedStage }: Lineage
 
       {ordered.map((stage, i) => {
         const color = FAMILY_COLORS[stage.language.family] || FAMILY_COLORS.Other
-        const bgColor = FAMILY_COLORS_LIGHT[stage.language.family] || FAMILY_COLORS_LIGHT.Other
         const isSelected = selectedStage === stage
 
         return (
@@ -51,7 +50,7 @@ export function LineageTimeline({ stages, onStageClick, selectedStage }: Lineage
                   className="w-[10px] h-[10px] rounded-full border-2"
                   style={{
                     borderColor: color,
-                    backgroundColor: isSelected ? color : bgColor,
+                    backgroundColor: isSelected ? color : `color-mix(in srgb, ${color} 20%, var(--color-bg))`,
                   }}
                 />
               </div>
@@ -72,9 +71,11 @@ export function LineageTimeline({ stages, onStageClick, selectedStage }: Lineage
                   )}
                 </div>
 
-                <div className="text-xs text-[var(--color-fg)] mt-0.5 leading-snug truncate">
-                  "{stage.meaning}"
-                </div>
+                {stage.meaning?.trim() && (
+                  <div className="text-xs text-[var(--color-fg)] mt-0.5 leading-snug truncate">
+                    "{stage.meaning}"
+                  </div>
+                )}
               </div>
             </button>
           </div>

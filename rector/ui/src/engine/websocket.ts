@@ -23,7 +23,10 @@ export class RectorSocket {
   }
 
   connect(): void {
+    if (this.ws && this.ws.readyState <= WebSocket.OPEN) return;
     this.intentionallyClosed = false;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
     this.createSocket();
   }
 
@@ -33,16 +36,20 @@ export class RectorSocket {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
+    const socket = this.ws;
+    this.ws = null;
+    this.eventQueue = [];
+    socket?.close();
     this.onConnection(false);
   }
 
-  send(action: ClientAction): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(action));
+  send(action: ClientAction): boolean {
+    if (!this.connected) return false;
+    try {
+      this.ws!.send(JSON.stringify(action));
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -58,23 +65,28 @@ export class RectorSocket {
       return;
     }
 
-    this.ws.onopen = () => {
+    const socket = this.ws;
+    socket.onopen = () => {
+      if (this.ws !== socket || this.intentionallyClosed) return;
       this.reconnectAttempt = 0;
       this.onConnection(true);
     };
 
-    this.ws.onclose = () => {
+    socket.onclose = () => {
+      if (this.ws !== socket) return;
+      this.ws = null;
       this.onConnection(false);
       if (!this.intentionallyClosed) {
         this.scheduleReconnect();
       }
     };
 
-    this.ws.onerror = () => {
+    socket.onerror = () => {
       // onclose will fire after this
     };
 
-    this.ws.onmessage = (msg) => {
+    socket.onmessage = (msg) => {
+      if (this.ws !== socket || this.intentionallyClosed) return;
       try {
         const event = JSON.parse(msg.data as string) as ServerEvent;
         this.eventQueue.push(event);
@@ -99,7 +111,7 @@ export class RectorSocket {
   }
 
   private scheduleReconnect(): void {
-    if (this.intentionallyClosed) return;
+    if (this.intentionallyClosed || this.reconnectTimer) return;
     const delay = RECONNECT_DELAYS[Math.min(this.reconnectAttempt, RECONNECT_DELAYS.length - 1)];
     this.reconnectAttempt++;
     this.reconnectTimer = setTimeout(() => {

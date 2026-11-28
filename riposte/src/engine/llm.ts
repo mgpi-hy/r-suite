@@ -1,59 +1,26 @@
 import type { HierarchicalNode } from './types'
 import { normalizeNodes } from './normalize'
+import { completeText as completeWith, getModelConfig, modelReady } from '../../../shared/model-client.ts'
 
-const API_URL = 'https://api.anthropic.com/v1/messages'
-const MODEL = 'claude-sonnet-5-5'
+// The model is whatever is chosen in Settings: a local server (Ollama,
+// LM Studio, any OpenAI-compatible endpoint) or Anthropic with a key.
+const APP = 'riposte'
 
-function getApiKey(): string | null {
-  try { return localStorage.getItem('riposte_api_key') } catch { return null }
-}
-
-export function setApiKey(key: string): void {
-  localStorage.setItem('riposte_api_key', key)
-}
-
-export function hasApiKey(): boolean {
-  return !!getApiKey()
-}
-
-async function callClaude(system: string, userMessage: string, maxTokens = 4096): Promise<string> {
-  const key = getApiKey()
-  if (!key) throw new Error('No API key configured. Set one in Settings.')
-
-  const resp = await fetch(API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': key,
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: 'user', content: userMessage }],
-    }),
-  })
-
-  if (!resp.ok) {
-    const err = await resp.text()
-    throw new Error(`Claude API error: ${resp.status} ${err}`)
-  }
-
-  const data = await resp.json()
-  const text = (data.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('')
-  if (!text) throw new Error('Claude returned no text.')
-  return text
+export function hasModelConfig(): boolean {
+  return modelReady(getModelConfig(APP))
 }
 
 /** Plain completion, for prompts built elsewhere (the logic checker's formalization prompt). */
 export function completeText(system: string, userMessage: string, maxTokens = 8192): Promise<string> {
-  return callClaude(system, userMessage, maxTokens)
+  return completeWith(getModelConfig(APP), system, userMessage, maxTokens)
+}
+
+function callModel(system: string, userMessage: string, maxTokens = 4096): Promise<string> {
+  return completeText(system, userMessage, maxTokens)
 }
 
 /**
- * Strip markdown code fences and parse JSON from Claude's response.
+ * Strip markdown code fences and parse JSON from the model's response.
  */
 function parseJsonResponse<T>(raw: string): T {
   let cleaned = raw.trim()
@@ -67,7 +34,7 @@ function parseJsonResponse<T>(raw: string): T {
 
 /**
  * Extract a hierarchical argument structure from raw text.
- * Claude parses the text into a tree of typed argument nodes.
+ * The model parses the text into a tree of typed argument nodes.
  */
 export async function extractArguments(
   text: string,
@@ -98,7 +65,7 @@ Respond with ONLY the JSON array. No explanation.`
   const userMessage = `Extract the argument structure from this ${domain} text:\n\n${text}`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     return normalizeNodes(parseJsonResponse<unknown>(raw), { freshIds: true })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -130,7 +97,7 @@ ${JSON.stringify(nodes, null, 2)}
 Identify all gaps, weak points, and missing critical questions.`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     return parseJsonResponse<string[]>(raw)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -192,7 +159,7 @@ Respond with ONLY the JSON array. No explanation.`
 ${JSON.stringify(flat, null, 2)}`
 
   try {
-    const raw = await callClaude(system, userMessage)
+    const raw = await callModel(system, userMessage)
     return parseJsonResponse<{ sourceId: string; targetId: string; attackType: string }[]>(raw)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)

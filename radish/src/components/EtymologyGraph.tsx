@@ -1,13 +1,9 @@
 import { useState, useCallback, useRef } from "react";
 import type { GraphNode, GraphEdge, LanguageFamily } from "../engine/types";
-import { FAMILY_COLORS, FAMILY_COLORS_LIGHT } from "../engine/types";
+import { FAMILY_COLORS } from "../engine/types";
 
 function familyColor(family: LanguageFamily): string {
   return FAMILY_COLORS[family] ?? FAMILY_COLORS.Other;
-}
-
-function familyBg(family: LanguageFamily): string {
-  return FAMILY_COLORS_LIGHT[family] ?? FAMILY_COLORS_LIGHT.Other;
 }
 
 // ---------- props ----------
@@ -48,7 +44,7 @@ function TreeNode({
         hover:shadow-md hover:scale-[1.04] active:scale-[0.97] transition-all shrink-0"
       style={{
         borderColor: isCenter ? accent : "var(--color-border)",
-        background: isCenter ? familyBg(node.language.family) : "var(--color-bg-secondary)",
+        background: isCenter ? `color-mix(in srgb, ${accent} 22%, var(--color-bg))` : "var(--color-bg-secondary)",
         padding: "6px 12px 6px 14px",
         borderLeft: `4px solid ${accent}`,
         borderWidth: isCenter ? "2px 2px 2px 4px" : "1px 1px 1px 4px",

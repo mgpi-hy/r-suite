@@ -1,3 +1,4 @@
+import { phonemesToIPA } from '../engine/phonemes'
 import type { LineAnalysis, AnalysisOptions } from '../engine/types'
 
 interface ScansionViewProps {
@@ -93,6 +94,9 @@ export function ScansionView({ line, options }: ScansionViewProps) {
           )}
         </div>
 
+        {options.showIPA && <div className="text-xs text-fg-dim" aria-label="IPA pronunciation">
+          /{line.words.map(word => word.pronunciations[0] ? phonemesToIPA(word.pronunciations[0].phonemes) : word.text).join(' ')}/
+        </div>}
         {/* Caesura indicator */}
         {line.hasCaesura && (
           <div style={{ color: 'var(--color-fg-dim)', fontSize: '10px', marginTop: '1px' }}>

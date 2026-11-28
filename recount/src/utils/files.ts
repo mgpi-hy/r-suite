@@ -13,13 +13,13 @@ export async function flattenFiles(
 
   for (const file of rawFiles) {
     if (
-      file.name.endsWith('.zip') ||
+      /\.zip$/i.test(file.name) ||
       file.type === 'application/zip' ||
       file.type === 'application/x-zip-compressed'
     ) {
       onProgress?.(`extracting ${file.name}...`);
       const extracted = await extractZip(file);
-      result.push(...extracted);
+      for (const entry of extracted) result.push(entry);
     } else {
       result.push(file);
     }
@@ -75,17 +75,21 @@ export async function readDroppedItems(
   for (let i = 0; i < items.length; i++) {
     const entry = items[i].webkitGetAsEntry?.();
     if (entry) entries.push(entry);
+    else {
+      // DataTransfer is protected after the drop handler yields.
+      const file = items[i].getAsFile?.();
+      if (file) files.push(file);
+    }
   }
 
   if (entries.length === 0) {
-    // Fallback: no entry API, just use files directly
-    return [];
+    return files;
   }
 
   for (const entry of entries) {
     onProgress?.(`scanning ${entry.name}...`);
     const entryFiles = await readEntry(entry, entry.name);
-    files.push(...entryFiles);
+    for (const file of entryFiles) files.push(file);
   }
 
   return files;
@@ -124,7 +128,7 @@ async function readEntry(
       for (const child of batch) {
         const childPath = `${pathPrefix}/${child.name}`;
         const childFiles = await readEntry(child, childPath);
-        files.push(...childFiles);
+        for (const file of childFiles) files.push(file);
       }
     } while (batch.length > 0);
 

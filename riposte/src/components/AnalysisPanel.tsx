@@ -4,7 +4,7 @@ import type { Summary } from '../engine/summary'
 import { labelOf } from '../engine/summary'
 import { flattenTree } from '../engine/tree'
 import { generateGapAnalysis } from '../engine/schemes'
-import { hasApiKey, suggestGaps, inferRelations } from '../engine/llm'
+import { hasModelConfig, suggestGaps, inferRelations } from '../engine/llm'
 
 interface AnalysisPanelProps {
   result: EngineResult | null
@@ -133,7 +133,7 @@ export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCu
         </Section>
       )}
 
-      {hasApiKey() && <AiSection nodes={nodes} speeches={speeches} onSelect={onSelect} onAccept={onAcceptAttack} />}
+      {hasModelConfig() && <AiSection nodes={nodes} speeches={speeches} onSelect={onSelect} onAccept={onAcceptAttack} />}
     </div>
   )
 }
@@ -164,7 +164,7 @@ function AiSection({ nodes, speeches, onSelect, onAccept }: {
   }
 
   return (
-    <Section title="ai suggestions (claude)" count={gaps.length + suggestions.length} open>
+    <Section title="ai suggestions" count={gaps.length + suggestions.length} open>
       <p className="rp-hint">Guesses from a language model. Nothing changes until you accept it; for checked contradictions use the logic panel.</p>
       <div className="rp-row-buttons">
         <button type="button" className="rp-btn" disabled={!!busy} onClick={() => void run('gaps')}>{busy === 'gaps' ? 'thinking…' : 'find gaps'}</button>

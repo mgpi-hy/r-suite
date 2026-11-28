@@ -473,6 +473,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
             try:
                 plan_text = specialists.fire(
                     "planner", mode, task, workspace["summary"], memory_context,
+                    project_dir=project_dir,
                     tools=plan["tools"].get("planner"),
                     model=plan["model_tier"].get("planner", "sonnet"),
                     sensor_tags=_sensor_text,
@@ -509,6 +510,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
             try:
                 result = specialists.fire(
                     spec_name, mode, task, workspace["summary"], memory_context,
+                    project_dir=project_dir,
                     tools=plan["tools"].get(spec_name),
                     model=model,
                     plan=plan_text, prior_outputs=prior_text, sensor_tags=_sensor_text,
@@ -535,6 +537,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
                 try:
                     result = specialists.fire(
                         spec_name, mode, task, workspace["summary"], memory_context,
+                        project_dir=project_dir,
                         tools=plan["tools"].get(spec_name),
                         model=model,
                         plan=plan_text, prior_outputs=prior_text, sensor_tags=_sensor_text,
@@ -587,6 +590,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
                 futures[pool.submit(
                     specialists.fire,
                     first_sequential, mode, task, workspace["summary"], memory_context,
+                    project_dir=project_dir,
                     tools=plan["tools"].get(first_sequential),
                     model=plan["model_tier"].get(first_sequential, "sonnet"),
                     plan=plan_text, prior_outputs=prior_text, sensor_tags=_sensor_text,
@@ -599,6 +603,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
                         futures[pool.submit(
                             specialists.fire,
                             spec_name, mode, task, workspace["summary"], memory_context,
+                            project_dir=project_dir,
                             tools=plan["tools"].get(spec_name),
                             model=plan["model_tier"].get(spec_name, "sonnet"),
                             plan=plan_text, sensor_tags=_sensor_text,
@@ -703,7 +708,7 @@ def run(task, project_dir, debug=False, on_event=None, cancelled_event=None):
 
         response = integrator_mod.integrate(
             task, workspace["summary"], track_results, specialist_outputs,
-            tools=int_tools, model=int_model,
+            tools=int_tools, model=int_model, project_dir=project_dir,
         )
         emit("stage", name="integrator", status="complete")
 

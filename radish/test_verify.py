@@ -14,13 +14,13 @@ with sync_playwright() as p:
     page.wait_for_timeout(4000)
     page.screenshot(path='/tmp/verify_maison.png', full_page=False)
 
-    # Test Root Forge: no definitions on tiles
+    # Test the Play view: no definitions on tiles
     page2 = browser.new_page(viewport={"width": 1366, "height": 768})
     page2.goto('http://localhost:5174')
     page2.wait_for_load_state('networkidle')
-    page2.click('text=Root Forge')
+    page2.click('text=Play')
     page2.wait_for_timeout(1000)
-    page2.screenshot(path='/tmp/verify_rootforge.png', full_page=False)
+    page2.screenshot(path='/tmp/verify_play.png', full_page=False)
 
     # Multi-hop test: democracy → democratie → dēmocratia
     page3 = browser.new_page(viewport={"width": 1366, "height": 768})

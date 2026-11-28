@@ -8,6 +8,7 @@ export default defineConfig({
   // The logic checker's Z3 build runs threads, which need cross-origin
   // isolation. In production coi-serviceworker supplies these headers.
   // The website serves the shared fonts at /fonts/; borrow them while developing.
-  server: { proxy: { '/fonts': { target: 'https://synestheizure.net', changeOrigin: true } }, headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
+  // shared/model-client.ts lives outside this app
+  server: { fs: { allow: ['..'] }, proxy: { '/fonts': { target: 'https://synestheizure.net', changeOrigin: true } }, headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
   preview: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
 })

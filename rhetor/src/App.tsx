@@ -1,4 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { getModelConfig, modelReady } from '../../shared/model-client.ts';
+import { LatestRequest } from './engine/latestRequest.ts';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import type { Sensitivity, AnalysisResult, Annotation, Category } from './engine/types.ts';
 import { analyzeText, FIXTURE_1_TEXT, FIXTURE_1_ANNOTATIONS } from './engine/index.ts';
 import Header from './components/Header.tsx';
@@ -20,16 +22,27 @@ export default function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [useFixtureResult, setUseFixtureResult] = useState(false);
 
-  const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY ?? '';
+  const requests = useRef(new LatestRequest());
+  const [modelConfig, setModelConfig] = useState(() => getModelConfig('rhetor', import.meta.env.VITE_ANTHROPIC_API_KEY ?? ''));
+  const handleModelSaved = () => {
+    requests.current.cancel();
+    setIsLoading(false);
+    setModelConfig(getModelConfig('rhetor'));
+  };
 
   const handleAnalyze = useCallback(async () => {
     const inputText = text.trim();
     if (!inputText) return;
 
+    const isCurrent = requests.current.begin();
     // If text is the fixture and we want to demo without API
-    if (inputText === FIXTURE_1_TEXT.trim() && !apiKey) {
+    if (inputText === FIXTURE_1_TEXT.trim() && !modelReady(modelConfig)) {
       setResult(FIXTURE_1_ANNOTATIONS);
       setUseFixtureResult(true);
+      setIsLoading(false);
+      setError(null);
+      setSelectedAnnotation(null);
+      setHighlightedAnnotationId(null);
       return;
     }
 
@@ -41,43 +54,45 @@ export default function App() {
     setHighlightedAnnotationId(null);
 
     try {
-      const res = await analyzeText({ text: truncated, sensitivity }, apiKey);
-      setResult(res);
-      setUseFixtureResult(false);
+      const res = await analyzeText({ text: truncated, sensitivity });
+      if (isCurrent()) setResult(res);
+      if (isCurrent()) setUseFixtureResult(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Analysis failed');
+      if (isCurrent()) setError(err instanceof Error ? err.message : 'Analysis failed');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
-  }, [text, sensitivity, apiKey]);
+  }, [text, sensitivity, modelConfig]);
 
   // Re-analyze on sensitivity change if we have a result
   const handleSensitivityChange = useCallback((s: Sensitivity) => {
     setSensitivity(s);
-    if (result && !useFixtureResult) {
-      // Will trigger re-analysis
+    if ((result || isLoading) && !useFixtureResult) {
       const inputText = text.trim();
       if (!inputText) return;
+      const isCurrent = requests.current.begin();
       const truncated = inputText.length > 10000 ? inputText.substring(0, 10000) : inputText;
 
       setIsLoading(true);
       setError(null);
       setSelectedAnnotation(null);
 
-      analyzeText({ text: truncated, sensitivity: s }, apiKey)
+      analyzeText({ text: truncated, sensitivity: s })
         .then(res => {
-          setResult(res);
+          if (isCurrent()) setResult(res);
         })
         .catch(err => {
-          setError(err instanceof Error ? err.message : 'Analysis failed');
+          if (isCurrent()) setError(err instanceof Error ? err.message : 'Analysis failed');
         })
         .finally(() => {
-          setIsLoading(false);
+          if (isCurrent()) setIsLoading(false);
         });
     }
-  }, [result, text, apiKey, useFixtureResult]);
+  }, [result, text, modelConfig, useFixtureResult, isLoading]);
 
   const handleClear = useCallback(() => {
+    requests.current.cancel();
+    setIsLoading(false);
     setText('');
     setResult(null);
     setError(null);
@@ -87,6 +102,9 @@ export default function App() {
   }, []);
 
   const handleLoadExample = useCallback(() => {
+    requests.current.cancel();
+    setIsLoading(false);
+    setResult(null);
     setText(FIXTURE_1_TEXT);
   }, []);
 
@@ -177,7 +195,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-[var(--color-bg)]">
-      <Header />
+      <Header onModelSaved={handleModelSaved} />
 
       {error && (
         <div className="px-5 py-2 bg-[color-mix(in_srgb,var(--color-red-semantic)_8%,transparent)] border-b border-[color-mix(in_srgb,var(--color-red-semantic)_20%,transparent)] text-[13px] text-[var(--color-red-semantic)] shrink-0">

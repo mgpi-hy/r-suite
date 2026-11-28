@@ -144,7 +144,7 @@ function StartScreen({ onBegin }: { onBegin: () => void }) {
   return (
     <div className="max-w-lg mx-auto py-10 px-4">
       <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase text-[var(--color-fg-bright)] mb-1">
-        ROOT FORGE
+        RADISH
       </h1>
       <p className="font-mono text-xs text-[var(--color-fg-dim)] mb-6">
         20 puzzles. Build words from morphemes. Difficulty scales from doublets to quints.

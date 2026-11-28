@@ -1,3 +1,4 @@
+import { createBackup, parseBackup, localDate } from './engine/backup'
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import type { SeizureEvent } from './engine/types'
 import { loadEvents, saveEvents } from './engine/store'
@@ -5,7 +6,7 @@ import { EventLog } from './components/EventLog'
 import { EventDetail } from './components/EventDetail'
 import { StatsPanel } from './components/StatsPanel'
 import { AddEvent } from './components/AddEvent'
-import { TuiShell, TuiHeader } from './components/TuiShell'
+import { TuiShell, TuiHeader, TuiTabs, type TuiKey } from './components/TuiShell'
 
 type View = 'log' | 'stats'
 
@@ -15,6 +16,8 @@ function App() {
   const [activeView, setActiveView] = useState<View>('log')
   const [showAdd, setShowAdd] = useState(false)
 
+  const [error, setError] = useState<string | null>(null)
+  const restoreInput = useRef<HTMLInputElement>(null)
   const logPaneRef = useRef<HTMLElement>(null)
   const detailPaneRef = useRef<HTMLElement>(null)
 
@@ -47,62 +50,80 @@ function App() {
 
   const selectedEvent = events.find(e => e.id === selectedId) ?? null
 
-  const handleAddEvent = useCallback((event: SeizureEvent) => {
-    setEvents(prev => {
-      const next = [...prev, event]
+  const persistEvents = useCallback((next: SeizureEvent[]) => {
+    try {
       saveEvents(next)
-      return next
-    })
-    setShowAdd(false)
-    setSelectedId(event.id)
+      setEvents(next)
+      setError(null)
+      return true
+    } catch {
+      setError('Changes could not be saved. Browser storage is unavailable or full. Export a backup before closing.')
+      return false
+    }
   }, [])
 
+  const handleAddEvent = useCallback((event: SeizureEvent) => {
+    if (persistEvents([...events, event])) {
+      setShowAdd(false)
+      setSelectedId(event.id)
+    }
+  }, [events, persistEvents])
+
   const handleDeleteEvent = useCallback((id: number) => {
-    setEvents(prev => {
-      const next = prev.filter(e => e.id !== id)
-      saveEvents(next)
-      return next
-    })
-    if (selectedId === id) setSelectedId(null)
-  }, [selectedId])
+    if (persistEvents(events.filter(event => event.id !== id)) && selectedId === id) setSelectedId(null)
+  }, [events, selectedId, persistEvents])
+
+  const handleBackup = () => {
+    const url = URL.createObjectURL(new Blob([createBackup(events)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `reflex-backup-${localDate()}.json`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const handleRestore = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      const restored = parseBackup(await file.text())
+      if (!window.confirm(`Replace the current log with ${restored.length} events from this backup?`)) return
+      if (persistEvents(restored)) {
+        setSelectedId(null)
+        setShowAdd(false)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read backup.')
+    } finally { input.value = '' }
+  }
+
+  const tuiKeys: TuiKey[] = [
+    { key: 'F2', label: showAdd ? 'cancel' : 'log event', run: () => { setActiveView('log'); setShowAdd(open => !open) } },
+    { key: 'F5', label: 'backup', run: handleBackup },
+  ]
 
   return (
     <div className="project-app w-full bg-bg">
       {/* Header */}
       <TuiHeader appName="reflex">
-        <nav className="flex gap-1">
-          <button
-            onClick={() => { setActiveView('log'); setShowAdd(false) }}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'log'
-                ? 'text-cyan border-b border-rust'
-                : 'text-fg-dim hover:text-cyan'
-            }`}
-          >
-            Log
-          </button>
-          <button
-            onClick={() => { setActiveView('stats'); setShowAdd(false) }}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'stats'
-                ? 'text-cyan border-b border-rust'
-                : 'text-fg-dim hover:text-cyan'
-            }`}
-          >
-            Stats
-          </button>
-        </nav>
+        <TuiTabs label="Reflex views" active={activeView} onSelect={view => { setActiveView(view); setShowAdd(false) }} tabs={[{ id: 'log', label: 'log' }, { id: 'stats', label: 'stats' }]} />
 
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <button onClick={handleBackup} className="tui-button">export backup</button>
+          <button onClick={() => restoreInput.current?.click()} className="tui-button">restore backup</button>
+          <input ref={restoreInput} type="file" accept=".json,application/json" className="hidden"
+            onChange={e => { void handleRestore(e.currentTarget) }} />
           <button
             onClick={() => setShowAdd(!showAdd)}
-            className="px-3 py-1 text-xs uppercase tracking-widest text-fg-dim hover:text-cyan transition-colors cursor-pointer"
+            className="tui-button"
+            aria-expanded={showAdd}
           >
-            {showAdd ? '- cancel' : '+ event'}
+            {showAdd ? 'cancel' : '+ log event'}
           </button>
         </div>
       </TuiHeader>
 
+      {error && <p role="alert" className="px-4 py-2 text-xs text-blood">{error}</p>}
       {/* Main */}
       <main className="flex-1 min-h-0 overflow-hidden">
         {showAdd ? (
@@ -165,7 +186,7 @@ function App() {
         )}
       </main>
 
-      <TuiShell appName="reflex" panes={tuiPanes} shortcuts={tuiShortcuts} />
+      <TuiShell appName="reflex" panes={tuiPanes} shortcuts={tuiShortcuts} keys={tuiKeys} />
     </div>
   )
 }

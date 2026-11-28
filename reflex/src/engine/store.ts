@@ -120,11 +120,15 @@ export function loadEvents(): SeizureEvent[] {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed)) return parsed
     }
   } catch {}
   // Seed with existing data on first load
-  saveEvents(SEED_DATA)
+  try {
+    saveEvents(SEED_DATA)
+  } catch {
+    // Browsers may disable storage; initialization should still render the app.
+  }
   return SEED_DATA
 }
 

@@ -28,16 +28,8 @@
   --font-mono: 'VT323', 'VT323 Box', 'Departure Box', monospace;
 }
 
-/* The website's faces, served by the site at /fonts/ (in development the
-   Vite server proxies them). VT323 is drawn at 4/3 of the 15px grid, so a
-   cell is 8px wide; box drawing comes from VT323 Box, everything VT323
-   lacks from Departure Mono. All SIL Open Font License. */
-@font-face { font-family: 'VT323'; font-display: swap; size-adjust: 133.333%; src: url('/fonts/VT323-latin.woff2') format('woff2');
-  unicode-range: U+0000-007D, U+007F-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: 'VT323'; font-display: swap; size-adjust: 133.333%; src: url('/fonts/VT323-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: 'VT323 Box'; font-display: swap; size-adjust: 133.333%; src: url('/fonts/VT323-Box.woff2?v=367d1ff9') format('woff2'); unicode-range: U+007E, U+2500-257F; }
-@font-face { font-family: 'Departure Box'; font-display: swap; size-adjust: 83.81%; src: url('/fonts/DepartureMono-Regular.woff2') format('woff2'); }
+/* Fonts, the 15px/21px grid and the frame tokens come from the shared
+   project.css (--tui-font, --tui-frame, --tui-hue). */
 
 html, body, #root {
   margin: 0 !important;
@@ -61,17 +53,15 @@ body {
    in brackets; status as a glyph in the margin.
    Projects take the website's projects hue (its blood red).
    ================================================================ */
-:root { --cell: 15px; --row: 21px; }
-@media (max-width: 767px) { :root { --cell: 13.75px; --row: 19.25px; } }
 
 .rp-app {
-  --rp-hue: var(--color-blood);
-  --rp-line: color-mix(in srgb, var(--color-cyan) 32%, var(--color-bg));
+  --rp-hue: var(--tui-hue, var(--color-blood));
+  --rp-line: var(--color-border);
   --rp-dim: color-mix(in srgb, var(--color-fg) 72%, var(--color-bg));
   --rp-faint: color-mix(in srgb, var(--color-fg) 43%, var(--color-bg));
   --rp-raised: color-mix(in srgb, var(--color-bg-secondary) 45%, var(--color-bg));
-  --rp-frame: 4px double var(--rp-line);
-  font-family: 'VT323', 'VT323 Box', 'Departure Box', monospace;
+  --rp-frame: var(--tui-frame, 4px double var(--rp-line));
+  font-family: var(--tui-font, 'VT323', monospace);
   font-size: var(--cell);
   line-height: var(--row);
   font-variant-ligatures: none;
@@ -182,7 +172,8 @@ body {
 .rp-empty { padding: var(--row) 2ch; display: grid; gap: var(--row); justify-items: start; max-width: 72ch; }
 
 /* Side panel */
-.rp-panel-tabs { display: flex; flex-wrap: wrap; gap: 0 2ch; padding: 0 1ch; border-bottom: var(--rp-frame); flex: none; }
+.rp-panel-tabs { padding: 0 1ch; border-bottom: var(--rp-frame); flex: none; }
+.rp-panel-tabs .tui-tabs { flex-wrap: wrap; gap: 0 1ch; }
 .rp-panel-tabs button { color: var(--rp-dim); text-transform: uppercase; white-space: nowrap; }
 .rp-panel-tabs button[aria-pressed="true"] { color: var(--color-fg); }
 .rp-panel-tabs button[aria-pressed="true"]::before { content: '['; color: var(--rp-hue); }
@@ -290,7 +281,7 @@ li.is-current .rp-case-title { color: var(--rp-hue); }
 
 .rp-notice { position: fixed; right: 2ch; bottom: calc(var(--tui-footer-height, 60px) + var(--row)); z-index: 40; background: var(--color-bg); border: var(--rp-frame); padding: 0 1ch; color: var(--color-fg); font: 15px/21px 'VT323', 'VT323 Box', monospace; }
 .rp-notice::before { content: 'C:\\> '; color: var(--rp-dim); }
-.rp-modal { width: min(76ch, calc(100vw - 24px)); --rp-hue: var(--color-blood); --rp-line: color-mix(in srgb, var(--color-cyan) 32%, var(--color-bg)); --rp-dim: color-mix(in srgb, var(--color-fg) 72%, var(--color-bg)); --rp-faint: color-mix(in srgb, var(--color-fg) 43%, var(--color-bg)); --rp-frame: 4px double var(--rp-line); }
+.rp-modal { width: min(76ch, calc(100vw - 24px)); --rp-hue: var(--tui-hue, var(--color-blood)); --rp-line: var(--color-border); --rp-dim: color-mix(in srgb, var(--color-fg) 72%, var(--color-bg)); --rp-faint: color-mix(in srgb, var(--color-fg) 43%, var(--color-bg)); --rp-frame: 4px double var(--rp-line); }
 .rp-modal .tui-dialog-body { display: grid; gap: var(--row); max-height: 75dvh; overflow: auto; }
 .rp-modal h3 { margin: 0; }
 .rp-modal label { display: grid; }
@@ -311,3 +302,8 @@ li.is-current .rp-case-title { color: var(--rp-hue); }
 .rp-find label { color: var(--rp-hue); text-transform: uppercase; }
 .rp-find input { flex: 1; min-width: 12ch; }
 .rp-row.is-match .rp-label { background: color-mix(in srgb, var(--color-selection) 45%, transparent) !important; }
+@media (max-width: 600px) {
+  /* A phone line is too narrow for a type column; the detail panel shows it. */
+  .rp-type { display: none; }
+  .rp-glyph { width: 2ch; }
+}

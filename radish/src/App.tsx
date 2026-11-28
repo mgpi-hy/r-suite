@@ -1,3 +1,4 @@
+import { LatestRequest } from './engine/latestRequest'
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import type { Word, EtymologyStage, GraphNode, GraphEdge } from './engine/types'
 import { lookupWord, lookupForeignWord, getRelatedWords } from './engine/wiktionary'
@@ -6,9 +7,9 @@ import { LineageTimeline } from './components/LineageTimeline'
 import { DetailCard } from './components/DetailCard'
 import { EtymologyGraph } from './components/EtymologyGraph'
 import { PuzzleGame } from './components/PuzzleGame'
-import { TuiShell, TuiHeader } from './components/TuiShell'
+import { TuiShell, TuiHeader, TuiTabs, type TuiKey } from './components/TuiShell'
 
-type View = 'explore' | 'rootforge'
+type View = 'explore' | 'play'
 
 function buildGraphData(word: Word): { nodes: GraphNode[]; edges: GraphEdge[]; chainNodeIds: string[] } {
   const centerNode: GraphNode = {
@@ -110,6 +111,7 @@ function App() {
   const [graphData, setGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[]; chainNodeIds: string[] }>({ nodes: [], edges: [], chainNodeIds: [] })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const requests = useRef(new LatestRequest())
   const shellRef = useRef<HTMLDivElement>(null)
   const leftPaneRef = useRef<HTMLElement>(null)
   const centerPaneRef = useRef<HTMLElement>(null)
@@ -125,7 +127,7 @@ function App() {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest('input, textarea, select, button, a, [contenteditable="true"], dialog, [role="dialog"]')) return
       if (event.key === '1') setActiveView('explore')
-      if (event.key === '2') setActiveView('rootforge')
+      if (event.key === '2') setActiveView('play')
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
@@ -136,7 +138,7 @@ function App() {
       category: 'Radish',
       items: [
         { keys: ['1'], description: 'Explore view' },
-        { keys: ['2'], description: 'Root Forge view' },
+        { keys: ['2'], description: 'Play view' },
       ],
     },
   ], [])
@@ -164,6 +166,7 @@ function App() {
   }, [])
 
   const doLookup = useCallback(async (word: string) => {
+    const isCurrent = requests.current.begin()
     setLoading(true)
     setError(null)
     setSelectedStage(null)
@@ -171,6 +174,7 @@ function App() {
 
     try {
       const result = await lookupWord(word)
+      if (!isCurrent()) return
       if (!result) {
         setError(`"${word}" not found on Wiktionary. Try a different spelling.`)
         setCurrentWord(null)
@@ -180,17 +184,19 @@ function App() {
       setCurrentWord(result)
       setGraphData(buildGraphData(result))
     } catch (e) {
+      if (!isCurrent()) return
       setError(e instanceof Error ? e.message : 'Something went wrong.')
       setCurrentWord(null)
       setGraphData({ nodes: [], edges: [], chainNodeIds: [] })
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }, [])
 
   // Click on any node: make it the new focus word
   // For any language, try to look up its full etymology and re-center the graph
   const handleNodeFocus = useCallback(async (lemma: string, langCode: string) => {
+    const isCurrent = requests.current.begin()
     setLoading(true)
     setError(null)
     setSelectedNodeWord(null)
@@ -205,8 +211,10 @@ function App() {
 
       if (langCode === 'en') {
         result = await lookupWord(lemma)
+        if (!isCurrent()) return
       } else {
         result = await lookupForeignWord(lemma, langCode)
+        if (!isCurrent()) return
       }
 
       // If foreign lookup failed, try building from graph node data first
@@ -247,6 +255,7 @@ function App() {
       // Last resort: try generic lookup (any language)
       if (!result && langCode !== 'en') {
         result = await lookupWord(lemma)
+        if (!isCurrent()) return
       }
 
       if (!result) {
@@ -354,9 +363,10 @@ function App() {
       setCurrentWord(result)
       setGraphData(buildGraphData(result))
     } catch (e) {
+      if (!isCurrent()) return
       setError(e instanceof Error ? e.message : 'Something went wrong.')
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }, [graphData.nodes, currentWord])
 
@@ -371,32 +381,16 @@ function App() {
 
   const detailWord = selectedNodeWord ?? currentWord
 
+  const tuiKeys: TuiKey[] = [
+    { key: 'F2', label: 'explore', run: () => setActiveView('explore') },
+    { key: 'F3', label: 'play', run: () => setActiveView('play') },
+  ]
+
   return (
     <div ref={shellRef} className="project-app flex flex-col" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
       <TuiHeader appName="radish">
-        <nav className="flex gap-1">
-          <button
-            onClick={() => setActiveView('explore')}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'explore'
-                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
-            }`}
-          >
-            Explore
-          </button>
-          <button
-            onClick={() => setActiveView('rootforge')}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'rootforge'
-                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
-            }`}
-          >
-            Root Forge
-          </button>
-        </nav>
+        <TuiTabs label="Radish views" active={activeView} onSelect={setActiveView} tabs={[{ id: 'explore', label: 'explore' }, { id: 'play', label: 'play' }]} />
       </TuiHeader>
 
       {/* Main */}
@@ -497,7 +491,7 @@ function App() {
           </div>
         )}
       </main>
-      <TuiShell appName="radish" panes={tuiPanes} shortcuts={tuiShortcuts} />
+      <TuiShell appName="radish" panes={tuiPanes} shortcuts={tuiShortcuts} keys={tuiKeys} />
     </div>
   )
 }

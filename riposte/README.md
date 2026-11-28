@@ -20,7 +20,7 @@ Riposte runs your argument through a Rust/WASM engine (271KB) implementing Dung'
 
 **Round tracking.** Enter each speech's arguments and what they answer. Answers are attacks, so a dropped warrant stays In and an answered one goes Out. Step through the round speech by speech, and see what each side left unanswered.
 
-**Logic check.** Formalize arguments into typed first-order logic (via Claude, or by pasting any model's reply), confirm how Z3 reads each one, and Riposte finds the minimal sets of your own arguments that cannot all hold. Those conflicts feed the argument engine as attacks. This is Zenith's [world-model-trajectories](https://github.com/bananawalnut/world-model-trajectories) checker; see `public/wmt/NOTICE.md`. Consistency, not truth.
+**Logic check.** Formalize arguments into typed first-order logic (via your configured model, or by pasting any model's reply), confirm how Z3 reads each one, and Riposte finds the minimal sets of your own arguments that cannot all hold. Those conflicts feed the argument engine as attacks. This is Zenith's [world-model-trajectories](https://github.com/bananawalnut/world-model-trajectories) checker; see `public/wmt/NOTICE.md`. Consistency, not truth.
 
 **Receipts.** Exports carry an analysis receipt: SHA-256 digests of the case content, the engine binary and the result. Re-import a file and Riposte says whether the case changed since it was analysed. A digest, not a signature.
 
@@ -71,7 +71,7 @@ npm install
 npm run dev
 ```
 
-No API key. No backend. Everything local. An Anthropic key in settings is optional and only turns on the Claude features.
+No backend. The argument editor and WASM analysis run locally without an API key. Optional features (outline extraction, gap and attack suggestions, formalizing arguments for the logic check) use the provider selected in Settings. Ollama and LM Studio run them locally without a key; Anthropic and other OpenAI-compatible servers are also supported. See [model setup](../shared/README.md).
 
 The logic check runs Z3 with threads, which needs cross-origin isolation. The dev server sends the headers; elsewhere the page offers to install a small service worker that adds them (one reload). The 34 MB Z3 binary is downloaded on first use from jsDelivr and refused unless its SHA-256 matches the pinned build.
 
