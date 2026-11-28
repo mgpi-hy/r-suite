@@ -7,7 +7,7 @@ import { LineageTimeline } from './components/LineageTimeline'
 import { DetailCard } from './components/DetailCard'
 import { EtymologyGraph } from './components/EtymologyGraph'
 import { PuzzleGame } from './components/PuzzleGame'
-import { TuiShell, TuiHeader } from './components/TuiShell'
+import { TuiShell, TuiHeader, TuiTabs, type TuiKey } from './components/TuiShell'
 
 type View = 'explore' | 'play'
 
@@ -381,32 +381,16 @@ function App() {
 
   const detailWord = selectedNodeWord ?? currentWord
 
+  const tuiKeys: TuiKey[] = [
+    { key: 'F2', label: 'explore', run: () => setActiveView('explore') },
+    { key: 'F3', label: 'play', run: () => setActiveView('play') },
+  ]
+
   return (
     <div ref={shellRef} className="project-app flex flex-col" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
       <TuiHeader appName="radish">
-        <nav className="flex gap-1">
-          <button
-            onClick={() => setActiveView('explore')}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'explore'
-                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
-            }`}
-          >
-            Explore
-          </button>
-          <button
-            onClick={() => setActiveView('play')}
-            className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'play'
-                ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
-                : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
-            }`}
-          >
-            Play
-          </button>
-        </nav>
+        <TuiTabs label="Radish views" active={activeView} onSelect={setActiveView} tabs={[{ id: 'explore', label: 'explore' }, { id: 'play', label: 'play' }]} />
       </TuiHeader>
 
       {/* Main */}
@@ -507,7 +491,7 @@ function App() {
           </div>
         )}
       </main>
-      <TuiShell appName="radish" panes={tuiPanes} shortcuts={tuiShortcuts} />
+      <TuiShell appName="radish" panes={tuiPanes} shortcuts={tuiShortcuts} keys={tuiKeys} />
     </div>
   )
 }

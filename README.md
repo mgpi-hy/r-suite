@@ -8,7 +8,7 @@ All frontend tools run React 19 + TypeScript + Vite + Tailwind CSS v4. Dark them
 
 ## The Tools
 
-**[Radish](radish/)** — Etymology visualizer. Search a word, get its lineage through language families as a force-directed graph. Includes Rootle, a morpheme puzzle game. Wiktionary API; Rootle runs locally.
+**[Radish](radish/)** — Etymology visualizer. Search a word, get its lineage through language families as a force-directed graph. Includes a morpheme puzzle game. Wiktionary API; the game runs locally.
 
 **[Register](register/)** — Adaptive content rewriter for SpEd, ELL, and intervention contexts. Paste text, set a target grade level, audience age, and skills; the selected model rewrites it with meaning and developmental appropriateness intact. Built around the fact that grade level and cognitive maturity diverge constantly in my classroom and basically no tool accounts for that. 14 ELA skills, 6 math skills. Exports to Word.
 

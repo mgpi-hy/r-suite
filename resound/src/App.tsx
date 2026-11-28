@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { loadCMUDict } from './engine/cmudict'
 import { PoemInput } from './components/PoemInput'
 import { AnalysisOutput } from './components/AnalysisOutput'
-import { TuiShell, TuiHeader } from './components/TuiShell'
+import { TuiShell, TuiHeader, type TuiKey } from './components/TuiShell'
 import type { PoemAnalysis, AnalysisOptions } from './engine/types'
 
 function App() {
@@ -96,6 +96,11 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  const tuiKeys: TuiKey[] = [
+    { key: 'F4', label: 'scan', run: () => { if (poemText.trim() && dictLoaded && !loading) void handleAnalyze() } },
+    { key: 'F5', label: 'export', run: () => exportAnalysis() },
+  ]
+
   return (
     <div className="project-app" style={{
       width: '100%',
@@ -104,7 +109,6 @@ function App() {
       display: 'flex',
       flexDirection: 'column',
       background: 'var(--color-bg)',
-      paddingBottom: '28px',
     }}>
       {/* Header */}
       <TuiHeader appName="resound">
@@ -112,19 +116,16 @@ function App() {
 
         {/* Dict status */}
         <span style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '11px',
-          letterSpacing: '0.05em',
           color: dictLoaded ? 'var(--color-fg-dim)' : 'var(--color-amber)',
         }}>
           {dictStatus}
         </span>
-        {dictFailed && <button className="tui-button" onClick={() => setDictAttempt(n => n + 1)}>[retry dictionary]</button>}
+        {dictFailed && <button className="tui-button" onClick={() => setDictAttempt(n => n + 1)}>retry dictionary</button>}
       </TuiHeader>
       <div className="resound-options">
         <label><input type="checkbox" checked={options.showIPA} onChange={e => setOptions(o => ({ ...o, showIPA: e.target.checked }))} /> show IPA</label>
         <label><input type="checkbox" checked={options.useUnicode} onChange={e => setOptions(o => ({ ...o, useUnicode: e.target.checked }))} /> unicode scansion</label>
-        <button className="tui-button" disabled={!analysis} onClick={exportAnalysis}>[export]</button>
+        <button className="tui-button" disabled={!analysis} onClick={exportAnalysis}>export</button>
       </div>
       {error && <p role="alert" className="resound-error">{error}</p>}
 
@@ -137,8 +138,7 @@ function App() {
         overflow: 'hidden',
       }}>
         {/* Left: Poem input (40%) */}
-        <section ref={inputPaneRef} tabIndex={-1} style={{
-          borderRight: '1px solid var(--color-border)',
+        <section ref={inputPaneRef} tabIndex={-1} className="tui-pane" style={{
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -157,7 +157,7 @@ function App() {
         </section>
 
         {/* Right: Analysis output (60%) */}
-        <section ref={outputPaneRef} tabIndex={-1} style={{
+        <section ref={outputPaneRef} tabIndex={-1} className="tui-pane" style={{
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -171,7 +171,7 @@ function App() {
           />
         </section>
       </main>
-      <TuiShell appName="resound" panes={tuiPanes} shortcuts={tuiShortcuts} />
+      <TuiShell appName="resound" panes={tuiPanes} shortcuts={tuiShortcuts} keys={tuiKeys} />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 `TuiShell.tsx`, `themes.ts`, and `project.css` are the canonical interface for the five website tools in this repository and FlowSheet. Run `node shared/sync.mjs ../flowsheet` after editing them. Generated copies are committed so each app builds independently.
 
-The site supplies the common `/fonts/JetBrainsMono-*.woff2` files. Local standalone previews fall back to the system monospace font if those files are unavailable. The shell shares the website's eight themes under the website's names (light, dark, bromber, gruvbox, mgpi, pgmi, ipmg, gmpi) and its saved preference, in both directions. It defaults to light. Old names still resolve: `default` and `belladonna-light` to light, `belladonna` to dark, `dracula` to mgpi, `bloodmoon` to pgmi, `seraph` to ipmg. Each theme shows a small mark in the status line taken from its ornament on the website.
+The look matches synestheizure.net's DOS interface: VT323 on a 15px cell and 21px row, double-line frames, a `C:\PROJECTS\<APP>>` prompt and a function-key row. The site supplies `/fonts/VT323-*.woff2` and `/fonts/DepartureMono-Regular.woff2`; standalone previews fall back to the system monospace font. `TuiTabs` draws view tabs as `[ACTIVE]` with arrow-key movement. `TuiShell` takes `keys` for the function-key row (entries with `run` are buttons; hints without `run` are hidden on touch screens), plus `onCommand` and `commandHelp` for app commands at the prompt. The shell shares the website's eight themes under the website's names (light, dark, bromber, gruvbox, mgpi, pgmi, ipmg, gmpi) and its saved preference, in both directions. It defaults to light. Old names still resolve: `default` and `belladonna-light` to light, `belladonna` to dark, `dracula` to mgpi, `bloodmoon` to pgmi, `seraph` to ipmg. Each theme shows a small mark in the status line taken from its ornament on the website.
 
 The command prompt folds its transcript when focus leaves the footer; history and unfinished input remain intact. Normal Tab navigation remains available to form controls and editors. F6/Shift+F6 selects panes, and the theme, project, and help menus use native dialogs.
 
@@ -12,7 +12,7 @@ The website repository's `npm run build:projects` rebuilds and installs all six 
 
 # Model setup
 
-Register, Rhetor, Riposte's optional AI features, and Rector can use local inference. No API key is needed for a local server unless you configure that server to require authentication. Radish (including Rootle), Resound, Recount, Reflex, and Riposte's core editor/analysis do not require a model server.
+Register, Rhetor, Riposte's optional AI features, and Rector can use local inference. No API key is needed for a local server unless you configure that server to require authentication. Radish (including its puzzle game), Resound, Recount, Reflex, and Riposte's core editor/analysis do not require a model server.
 
 ## Browser apps
 

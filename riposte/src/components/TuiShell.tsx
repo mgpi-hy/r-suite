@@ -1,22 +1,43 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { applyTheme, resolveTheme, savedTheme, themeNames, THEME_LABELS, THEME_MARKS, type ThemeName } from './themes'
+import { applyTheme, resolveTheme, savedTheme, themeNames, THEME_LABELS, type ThemeName } from './themes'
 
 interface ShortcutCategory { category: string; items: { keys: string[]; description: string }[] }
+export interface TuiKey { key: string; label: string; run?: () => void }
 interface TuiShellProps {
   appName: string
   panes: { name: string; ref: RefObject<HTMLElement | null> }[]
   shortcuts: ShortcutCategory[]
   siteUrl?: string
+  /** App commands for the prompt. Return text to print, null when handled silently, undefined to fall through to the built-ins. */
+  onCommand?: (command: string) => string | null | undefined
+  /** Prepended to the output of `help`. */
+  commandHelp?: string
+  /** The DOS function-key row. Entries with `run` are buttons, so touch screens can use them too. */
+  keys?: TuiKey[]
 }
 const APPS = ['radish', 'recount', 'reflex', 'resound', 'riposte', 'flowsheet']
 const DESCRIPTIONS = ['word origins / root forge', 'personal data explorer', 'event log / patterns', 'prosody / scansion', 'argument editor / analysis', 'debate flow / round timer']
 const interactive = 'input, textarea, select, button, a, [contenteditable="true"], [role="textbox"], [role="dialog"], dialog'
 
+const dosPath = (appName: string) => `C:\\PROJECTS\\${appName.toUpperCase()}`
+
 export function TuiHeader({ appName, children }: { appName: string; children?: ReactNode }) {
-  return <header className="tui-header"><a className="tui-home" href="/">~/SYNESTHEIZURE</a><span className="tui-app-path">/ {appName}</span><div className="tui-header-tools">{children}</div></header>
+  return <header className="tui-header"><a className="tui-home" href="/" title="Back to synestheizure.net">{'C:\\'}</a><span className="tui-app-path">{`PROJECTS\\${appName.toUpperCase()}.EXE`}</span><div className="tui-header-tools">{children}</div></header>
 }
 
-export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellProps) {
+/** View tabs, drawn as [ACTIVE] OTHER. Arrow keys move between them. */
+export function TuiTabs<T extends string>({ tabs, active, onSelect, label }: { tabs: { id: T; label: string; hint?: string }[]; active: T; onSelect: (id: T) => void; label: string }) {
+  return <div className="tui-tabs" role="tablist" aria-label={label} onKeyDown={event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const index = tabs.findIndex(tab => tab.id === active)
+    const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+    onSelect(next.id)
+    requestAnimationFrame(() => (event.currentTarget.querySelector(`[data-tab="${next.id}"]`) as HTMLElement | null)?.focus())
+  }}>{tabs.map(tab => <button type="button" role="tab" key={tab.id} data-tab={tab.id} aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1} title={tab.hint} onClick={() => onSelect(tab.id)}>{tab.label}</button>)}</div>
+}
+
+export function TuiShell({ appName, panes, shortcuts, siteUrl = '/', onCommand, commandHelp, keys = [] }: TuiShellProps) {
   const [theme, setTheme] = useState<ThemeName>(savedTheme)
   const [dialog, setDialog] = useState<'theme' | 'help' | 'apps' | null>(null)
   const [input, setInput] = useState('')
@@ -52,6 +73,9 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || document.querySelector('dialog[open]')) return
+      if (event.key === 'F1') { event.preventDefault(); setDialog('help'); return }
+      const fkey = keys.find(item => item.run && item.key === event.key)
+      if (fkey && /^F\d+$/.test(event.key)) { event.preventDefault(); fkey.run?.(); return }
       if (event.key === 'F6') {
         const available = panes.filter(pane => pane.ref.current?.getClientRects().length)
         if (!available.length) return
@@ -72,7 +96,7 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [panes])
+  }, [panes, keys])
 
   function changeTheme(next: ThemeName) {
     setTheme(next)
@@ -91,9 +115,11 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
     const [verb, arg] = command.toLowerCase().split(/\s+/)
     let result = ''
     if (verb === 'clear') { setLines([]); return }
-    if (verb === 'help') result = `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
+    const custom = onCommand?.(command)
+    if (custom !== undefined) { setLines(previous => [...previous, `${dosPath(appName)}>${command}`, ...(custom ? [custom] : [])].slice(-80)); return }
+    if (verb === 'help') result = (commandHelp ? commandHelp + '\n' : '') + `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
     else if (verb === 'ls') result = APPS.map(app => `${app}/`).join('  ')
-    else if (verb === 'pwd') result = `~/projects/${appName}`
+    else if (verb === 'pwd') result = dosPath(appName)
     else if (verb === 'whoami') result = 'guest@synestheizure'
     else if (verb === 'theme') {
       const next = arg && resolveTheme(arg)
@@ -106,15 +132,15 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
       else if (['', '~', '..', 'main', 'home'].includes(target)) window.location.assign(siteUrl)
       else result = `Unknown project: ${arg}. Type ls to list projects.`
     } else result = `Command not found: ${verb}. Type help.`
-    setLines(previous => [...previous, `$ ${command}`, ...(result ? [result] : [])].slice(-80))
+    setLines(previous => [...previous, `${dosPath(appName)}>${command}`, ...(result ? [result] : [])].slice(-80))
   }
 
   return <>
     <footer className="tui-footer" ref={footerRef} onFocus={() => setExpanded(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setExpanded(false) }}>
-      {expanded && lines.length > 0 && <div ref={outputRef} className="tui-transcript" role="log" aria-label="Command output">{lines.map((line, index) => <div key={index}>{line}</div>)}</div>}
+      {expanded && lines.length > 0 && <div ref={outputRef} className="tui-transcript" role="log" aria-label="Command output">{lines.map((line, index) => <div key={index} className={line.startsWith(dosPath(appName) + '>') ? 'tui-echo' : undefined}>{line}</div>)}</div>}
       <form className="tui-prompt" onSubmit={event => { event.preventDefault(); run() }}>
-        <label htmlFor="project-command">$</label>
-        <input id="project-command" ref={inputRef} aria-label="Terminal command" autoComplete="off" autoCapitalize="off" spellCheck={false} value={input} placeholder="help · theme · cd" onChange={event => setInput(event.target.value)} onKeyDown={event => {
+        <label htmlFor="project-command">{dosPath(appName)}&gt;</label>
+        <input id="project-command" ref={inputRef} aria-label="Terminal command" autoComplete="off" autoCapitalize="off" spellCheck={false} value={input} placeholder="type help" onChange={event => setInput(event.target.value)} onKeyDown={event => {
           if (event.key === 'Escape') { event.preventDefault(); inputRef.current?.blur(); setExpanded(false) }
           if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault()
@@ -125,14 +151,21 @@ export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellP
           }
         }} />
       </form>
-      <div className="tui-status"><span className="tui-status-path">~/projects/{appName}</span><span className="tui-status-pane">[{paneName}]</span><span className="tui-weave" aria-hidden="true">{THEME_MARKS[theme]}</span><div className="tui-status-actions"><button type="button" onClick={() => setDialog('apps')}>projects</button><button type="button" onClick={() => setDialog('theme')}>{theme === 'bromber' ? 'Brómber' : theme}</button><button type="button" onClick={() => setDialog('help')}>? keys</button></div></div>
+      <div className="tui-status">
+        <button type="button" className="tui-fkey" onClick={() => setDialog('help')}><b>F1</b> help</button>
+        {keys.map(item => item.run
+          ? <button type="button" className="tui-fkey" key={item.key + item.label} onClick={item.run}><b>{item.key}</b> {item.label}</button>
+          : <span className="tui-fkey tui-fkey-hint" key={item.key + item.label}><b>{item.key}</b> {item.label}</span>)}
+        <span className="tui-status-pane" aria-live="polite">{paneName}</span>
+        <div className="tui-status-actions"><button type="button" onClick={() => setDialog('apps')}>projects</button><button type="button" onClick={() => setDialog('theme')} aria-label={`Theme: ${theme}. Change theme`}>{theme === 'bromber' ? 'Brómber' : theme}</button></div>
+      </div>
     </footer>
     <dialog className="tui-dialog" ref={dialogRef} aria-labelledby="tui-dialog-title" onCancel={event => { event.preventDefault(); setDialog(null) }}>
-      <div className="tui-dialog-heading"><h2 id="tui-dialog-title">{dialog === 'theme' ? '/etc/themes' : dialog === 'apps' ? '~/projects' : 'help.txt'}</h2><button type="button" aria-label="Close dialog" onClick={() => setDialog(null)}>[esc / close]</button></div>
+      <div className="tui-dialog-heading"><h2 id="tui-dialog-title">{dialog === 'theme' ? 'C:\\THEMES' : dialog === 'apps' ? 'C:\\PROJECTS' : 'HELP.TXT'}</h2><button type="button" aria-label="Close dialog" onClick={() => setDialog(null)}>[esc / close]</button></div>
       <div className="tui-dialog-body">
         {dialog === 'theme' && themeNames.map(name => <button type="button" className="tui-choice" key={name} aria-pressed={theme === name} onClick={() => { changeTheme(name); setDialog(null) }}><span>{theme === name ? '[x]' : '[ ]'} {name === 'bromber' ? 'Brómber' : name}</span><small>{THEME_LABELS[name]}</small></button>)}
-        {dialog === 'apps' && APPS.map((app, index) => <a className="tui-choice" href={`/${app}/index.html`} key={app}><span>{app === appName ? '>' : ' '} {app}/</span><small>{DESCRIPTIONS[index]}</small></a>)}
-        {dialog === 'help' && [...shortcuts, { category: 'Terminal', items: [{ keys: ['F6', 'Shift+F6'], description: 'Next / previous pane' }, { keys: ['Tab'], description: 'Next control' }, { keys: [':'], description: 'Command line' }, { keys: ['t', '?'], description: 'Themes / help (outside controls)' }, { keys: ['Esc'], description: 'Close dialog or fold command line' }] }].map((category, index) => <section key={index}><h3>{category.category}</h3><dl>{category.items.map((item, i) => <div key={i}><dt>{item.keys.join(' / ')}</dt><dd>{item.description}</dd></div>)}</dl></section>)}
+        {dialog === 'apps' && APPS.map((app, index) => <a className="tui-choice" href={`/${app}/index.html`} key={app}><span>{app === appName ? '>' : ' '} {app.toUpperCase()}.EXE</span><small>{DESCRIPTIONS[index]}</small></a>)}
+        {dialog === 'help' && [...shortcuts, { category: 'Terminal', items: [{ keys: ['F6', 'Shift+F6'], description: 'Next / previous pane' }, { keys: ['Tab'], description: 'Next control' }, { keys: [':'], description: 'Command line' }, { keys: ['F1', '?'], description: 'This help' }, { keys: ['t'], description: 'Themes (outside text fields)' }, { keys: ['Esc'], description: 'Close dialog or fold command line' }] }].map((category, index) => <section key={index}><h3>{category.category}</h3><dl>{category.items.map((item, i) => <div key={i}><dt>{item.keys.join(' / ')}</dt><dd>{item.description}</dd></div>)}</dl></section>)}
       </div>
     </dialog>
   </>

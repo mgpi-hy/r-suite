@@ -38,7 +38,7 @@ One additional predeclared mutation removed the local tool allowlist check in a 
 - Existing Ollama installation listed `smollm2:135m` and `qwen3:8b`; no model downloads.
 - The shared TypeScript client completed a real short `smollm2:135m` request without a key.
 - Rhetor's browser UI listed local models, saved `qwen3:8b` with an empty key, and completed analysis of the synthetic sentence “Act now: everyone is choosing this plan.” This verifies browser CORS, configuration, inference, parsing, and rendering together. Model-generated spans and judgments remain model-dependent.
-- All eight frontend entry points rendered. Rootle label and game heading verified. Resound export contents inspected; Riposte sequential undo verified; Reflex local calendar date verified without changing its seeded records.
+- All eight frontend entry points rendered. Play label and game heading verified. Resound export contents inspected; Riposte sequential undo verified; Reflex local calendar date verified without changing its seeded records.
 
 ## Residual boundaries
 

@@ -31,9 +31,7 @@ function StatCard({ label, value, accent }: { label: string; value: string; acce
         fontSize: '13px',
         color: 'var(--color-fg-bright)',
         fontFamily: 'var(--font-mono)',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
+        overflowWrap: 'anywhere',
       }}>
         {value}
       </div>
@@ -94,8 +92,9 @@ export function AnalysisOutput({ analysis, loading, options }: AnalysisOutputPro
       overflow: 'hidden',
     }}>
       {/* Stat cards */}
-      <div style={{
+      <div className="resound-stats" style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: '8px',
         flexShrink: 0,
       }}>

@@ -6,9 +6,9 @@ Etymology visualizer and morpheme puzzle game. Part of the [R-Suite](../) monore
 
 Search a word. Radish pulls its etymology from Wiktionary, traces the lineage back through language families (Latin, Greek, Old English, Proto-Germanic, PIE, and further), and renders the result as a force-directed graph. Nodes are color-coded by language family, 50+ families total. Click a node to see ancestor chains, cognates, and morpheme breakdown.
 
-Also ships Rootle: a morpheme puzzle game where you combine morphemes to build words. 100+ puzzles, 20-puzzle campaign. Morpheme evaluation runs locally in the browser.
+Also ships a morpheme puzzle game where you combine morphemes to build words. 100+ puzzles, 20-puzzle campaign. Morpheme evaluation runs locally in the browser.
 
-Neither etymology lookup nor Rootle requires an API key. Etymology lookup uses Wiktionary; Rootle runs locally.
+Neither etymology lookup nor the game requires an API key. Etymology lookup uses Wiktionary; the game runs locally.
 
 ## Setup
 
@@ -23,7 +23,7 @@ No API key is required.
 
 - Force-directed etymology graph with 50+ language family colors
 - Ancestor chains, cognates, and morpheme breakdown per node
-- Rootle: 100+ morpheme puzzles, 20-puzzle campaign
+- Morpheme puzzle game: 100+ puzzles, 20-puzzle campaign
 - Theme picker
 - Keyboard shortcuts: `1`/`2` to switch views, `:` for CLI, `?` for help
 
