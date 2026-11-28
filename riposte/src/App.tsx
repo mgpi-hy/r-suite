@@ -44,9 +44,9 @@ const applySnapshot = (c: Case, s: Snapshot): Case => ({
   meta: { ...c.meta, domain: s.domain, paradigm: s.paradigm },
 })
 
-function newCase(title: string, side: string, domain: string): Case {
+function newCase(title: string, side: string, domain: string, imported?: HierarchicalNode[]): Case {
   const def = getDomain(domain)
-  const nodes = def.defaultScaffold?.length ? cloneNodes(def.defaultScaffold) : [createEmptyNode()]
+  const nodes = imported?.length ? imported : def.defaultScaffold?.length ? cloneNodes(def.defaultScaffold) : [createEmptyNode()]
   const now = new Date().toISOString()
   return { meta: { id: crypto.randomUUID(), title, domain, side, createdAt: now, updatedAt: now }, nodes, speeches: [] }
 }
@@ -247,9 +247,9 @@ function App() {
     if (loaded) openCase(loaded)
   }, [openCase])
 
-  const handleNewCase = useCallback(async (title: string, side: string, dom: string) => {
+  const handleNewCase = useCallback(async (title: string, side: string, dom: string, imported?: HierarchicalNode[]) => {
     if (caseRef.current) await saveCase(caseRef.current)
-    const c = newCase(title, side, dom)
+    const c = newCase(title, side, dom, imported)
     const meta = await saveCase(c)
     setCaseList(list => [meta, ...list])
     openCase(c)
@@ -586,7 +586,7 @@ function App() {
               currentCaseId={currentCase?.meta.id ?? null}
               defaultDomain={domain}
               onSelectCase={id => void handleSelectCase(id)}
-              onNewCase={(t, s, d) => void handleNewCase(t, s, d)}
+              onNewCase={(t, s, d, n) => void handleNewCase(t, s, d, n)}
               onDeleteCase={id => void handleDeleteCase(id)}
               onDuplicateCase={(id, flip) => void handleDuplicateCase(id, flip)}
             />

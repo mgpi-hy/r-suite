@@ -7,6 +7,7 @@ import {
   outdent, prependChild, appendChild, removeNode, updateNode, visibleRows, type VisibleRow,
 } from '../engine/tree'
 import { getSlashCommands, type SlashCommand } from '../engine/domains'
+import { importOutline } from '../engine/importOutline'
 import { domainTypeOf, typeColor, typeLabel, withDomainType } from '../engine/nodeTypes'
 
 interface OutlinerProps {
@@ -126,25 +127,22 @@ export function Outliner({
     setSlash(label.startsWith('/') ? { id, index: 0 } : null)
   }
 
+  /**
+   * Multi-line paste keeps the pasted outline's shape (nesting, types, card
+   * text and cites) and lands after this line, or replaces it if empty.
+   */
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>, id: string) {
     const text = e.clipboardData.getData('text/plain')
     if (!text.includes('\n')) return
     e.preventDefault()
-    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    if (!lines.length) return
+    const added = importOutline({ text, html: e.clipboardData.getData('text/html') }, domain)
+    if (!added.length) return
     const node = findNode(nodes, id)
-    if (!node) return
-    const input = e.currentTarget
-    const before = node.label.slice(0, input.selectionStart ?? node.label.length)
-    const after = node.label.slice(input.selectionEnd ?? node.label.length)
-    const added = lines.slice(1).map(label => withDomainType(createEmptyNode({ label }), domainTypeOf(node, domain)?.id ?? null))
-    let next = updateNode(nodes, id, { label: before + lines[0] + (added.length ? '' : after) })
-    if (added.length) {
-      added[added.length - 1] = { ...added[added.length - 1], label: added[added.length - 1].label + after }
-      next = insertAfterMany(next, id, added)
-    }
+    const replace = node && !node.label.trim() && !node.children.length
+    let next = insertAfterMany(nodes, id, added)
+    if (replace) next = removeNode(next, id)
     onCommit(next)
-    focus(added.at(-1)?.id ?? id)
+    focus(added[0].id)
   }
 
   function onBlur(e: React.FocusEvent<HTMLInputElement>, id: string) {
@@ -252,8 +250,17 @@ export function Outliner({
     return (
       <div className="rp-empty">
         <p>An empty case. Each line is an argument; nesting a line under another means it supports it.</p>
-        <button type="button" className="rp-btn" onClick={addFirst} autoFocus>[+] add the first argument</button>
+        <button type="button" className="rp-btn" onClick={addFirst} autoFocus>add the first argument</button>
         <p className="rp-dim">Then: Enter for a new line, Tab to nest, / to pick a type.</p>
+        <label className="rp-field" style={{ width: '100%' }}>
+          <span>or paste a case you already have</span>
+          <textarea rows={6} placeholder="Paste from Google Docs, Word or a text outline. Headings, bullets, indentation and 1. a. i. numbering become the nesting; cites and card text attach to their tags."
+            onPaste={e => {
+              e.preventDefault()
+              const added = importOutline({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') }, domain)
+              if (added.length) { onCommit(added); focus(added[0].id) }
+            }} />
+        </label>
       </div>
     )
   }

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import type { CaseMetadata } from '../engine/types'
 import { getAllDomains, getDomain } from '../engine/domains'
+import { importOutline } from '../engine/importOutline'
+import type { HierarchicalNode } from '../engine/types'
 
 interface SidebarProps {
   cases: CaseMetadata[]
   currentCaseId: string | null
   defaultDomain: string
   onSelectCase: (id: string) => void
-  onNewCase: (title: string, side: string, domain: string) => void
+  onNewCase: (title: string, side: string, domain: string, nodes?: HierarchicalNode[]) => void
   onDeleteCase: (id: string) => void
   onDuplicateCase: (id: string, flip: boolean) => void
 }
@@ -27,11 +29,14 @@ export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onN
   const [side, setSide] = useState('aff')
   const [domain, setDomain] = useState(defaultDomain)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const [pasted, setPasted] = useState<{ text: string; html: string }>({ text: '', html: '' })
 
   const create = () => {
     if (!title.trim()) return
-    onNewCase(title.trim(), side, domain)
+    const nodes = pasted.text.trim() ? importOutline(pasted, domain) : undefined
+    onNewCase(title.trim(), side, domain, nodes?.length ? nodes : undefined)
     setTitle('')
+    setPasted({ text: '', html: '' })
     setCreating(false)
   }
 
@@ -55,6 +60,10 @@ export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onN
               <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>{s}</button>
             ))}
           </div>
+          <textarea rows={3} aria-label="Paste an existing case (optional)" placeholder="optional: paste the case from a doc"
+            value={pasted.text}
+            onChange={e => setPasted({ text: e.target.value, html: '' })}
+            onPaste={e => { e.preventDefault(); setPasted({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') }) }} />
           <button type="submit" className="rp-btn" disabled={!title.trim()}>create</button>
         </form>
       )}
