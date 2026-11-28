@@ -3,6 +3,7 @@ import type { HierarchicalNode, SpeechEntry } from '../engine/types'
 import { ATTACK_TYPES } from '../engine/types'
 import type { Summary } from '../engine/summary'
 import { createEmptyNode, flattenTree, mapNode, removeNode } from '../engine/tree'
+import { caseSpeechName, nextSpeech, type Side } from '../engine/rounds'
 
 interface RoundPanelProps {
   speeches: SpeechEntry[]
@@ -17,24 +18,11 @@ interface RoundPanelProps {
   onCommit: (speeches: SpeechEntry[], coalesceKey?: string) => void
 }
 
-type Side = 'aff' | 'neg'
-const SEQUENCES: Record<string, [string, Side][]> = {
-  ld: [['AC', 'aff'], ['NC', 'neg'], ['1AR', 'aff'], ['NR', 'neg'], ['2AR', 'aff']],
-  policy: [['1AC', 'aff'], ['1NC', 'neg'], ['2AC', 'aff'], ['2NC', 'neg'], ['1NR', 'neg'], ['1AR', 'aff'], ['2NR', 'neg'], ['2AR', 'aff']],
-  pf: [['Pro case', 'aff'], ['Con case', 'neg'], ['Pro rebuttal', 'aff'], ['Con rebuttal', 'neg'], ['Pro summary', 'aff'], ['Con summary', 'neg'], ['Pro final focus', 'aff'], ['Con final focus', 'neg']],
-  moot: [['Petitioner', 'aff'], ['Respondent', 'neg'], ['Rebuttal', 'aff']],
-  legal_brief: [['Opening brief', 'aff'], ['Response brief', 'neg'], ['Reply brief', 'aff']],
-  mock_trial: [['Opening (P)', 'aff'], ['Opening (D)', 'neg'], ['Case in chief (P)', 'aff'], ['Case in chief (D)', 'neg'], ['Closing (P)', 'aff'], ['Closing (D)', 'neg'], ['Rebuttal (P)', 'aff']],
-  generic: [['Opening', 'aff'], ['Response', 'neg'], ['Reply', 'aff']],
-}
-
 const GLYPH = { In: '+', Out: 'x', Undecided: '?' } as const
 
 export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, selectedId, through, onSetThrough, onSelect, onCommit }: RoundPanelProps) {
-  const sequence = SEQUENCES[domain] ?? SEQUENCES.generic
-  // The case itself is its side's first constructive.
-  const caseSpeech = sequence.find(([, side]) => side === caseSide)?.[0]
-  const next = sequence.find(([name]) => name !== caseSpeech && !speeches.some(s => s.speech === name))
+  const caseSpeech = caseSpeechName(domain, caseSide)
+  const next = nextSpeech(domain, caseSide, speeches)
   const [custom, setCustom] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const current = open ?? speeches.at(-1)?.id ?? null

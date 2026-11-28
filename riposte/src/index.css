@@ -307,3 +307,25 @@ li.is-current .rp-case-title { color: var(--rp-hue); }
   .rp-type { display: none; }
   .rp-glyph { width: 2ch; }
 }
+
+/* Flow: columns per speech, answers on the row of what they answer */
+.rp-flow2 { display: grid; align-items: stretch; min-width: 100%; }
+.rp-flow2-head { position: sticky; top: 0; z-index: 2; background: var(--color-bg); color: var(--rp-hue); text-transform: uppercase; padding: 0 1ch; border-bottom: var(--rp-frame); border-right: var(--rp-frame); white-space: nowrap; }
+.rp-flow2-head.is-aff { color: var(--color-ice, var(--rp-hue)); }
+.rp-flow2-head.is-neg { color: var(--color-blood); }
+.rp-flow2-head .rp-dim { text-transform: none; }
+.rp-flow2-cell { border-right: var(--rp-frame); border-bottom: 1px dotted var(--rp-line); padding: 0 1ch 0 0; min-width: 0; display: grid; align-content: start; }
+.rp-flow2-card { display: flex; align-items: baseline; gap: 0 1ch; min-width: 0; }
+.rp-flow2-card input { flex: 1 1 0; width: 0; min-width: 4ch; border-bottom-color: transparent !important; text-overflow: ellipsis; }
+.rp-flow2-card input:focus { border-bottom-color: var(--rp-hue) !important; }
+.rp-flow2-card.is-selected { background: var(--color-bg-secondary); }
+.rp-flow2-card.is-out input { text-decoration: line-through var(--color-blood); color: var(--rp-dim); }
+.rp-flow2-card.is-removed { opacity: .35; }
+.rp-flow2-card.is-keystone input { color: var(--color-amber); }
+.rp-flow2-type { color: var(--rp-faint); text-transform: uppercase; flex: none; }
+.rp-flow2-slot { text-align: left; padding-left: 3ch !important; color: var(--rp-faint) !important; }
+.rp-flow2-slot:hover { color: var(--rp-hue) !important; }
+.rp-flow2-slot.is-drop { color: var(--color-amber) !important; }
+.rp-flow2-answer { padding-left: 3ch; }
+.rp-flow2-answer input, .rp-flow2-add input { width: 100%; }
+.rp-flow2-add { padding: 0 1ch var(--row) 3ch; border-right: var(--rp-frame); }

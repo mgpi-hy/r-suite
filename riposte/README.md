@@ -18,6 +18,8 @@ Riposte runs your argument through a Rust/WASM engine (271KB) implementing Dung'
 
 **What-If Mode.** Remove a node ephemerally and watch what collapses. Non-destructive; it's just stress-testing.
 
+**Paste a case you already have.** From Google Docs, Word or a text outline: headings, bullets, indentation and `1. a. i.` numbering become the nesting, lines are typed from their labels ("Contention 1:", "Card:"), and a cite and card text fold into their tag.
+
 **Round tracking.** Enter each speech's arguments and what they answer. Answers are attacks, so a dropped warrant stays In and an answered one goes Out. Step through the round speech by speech, and see what each side left unanswered.
 
 **Logic check.** Formalize arguments into typed first-order logic (via your configured model, or by pasting any model's reply), confirm how Z3 reads each one, and Riposte finds the minimal sets of your own arguments that cannot all hold. Those conflicts feed the argument engine as attacks. This is Zenith's [world-model-trajectories](https://github.com/bananawalnut/world-model-trajectories) checker; see `public/wmt/NOTICE.md`. Consistency, not truth.
@@ -37,7 +39,7 @@ Walton's top 10 argumentation schemes are built in, with critical question gap a
 | View | What it shows |
 |---|---|
 | Outline | Terminal-style tree editor with status in the gutter (`+` in, `x` out, `?` undecided). This is where you build. |
-| Flow | One column per speech, the case first. Selecting an argument lights up what it answers and what answers it. |
+| Flow | A paper flow: one column per speech in the round's order, each answer on the row of what it answers. Type into any column; click `+` in a cell to answer the argument on that row (or Alt+Enter on an argument); empty cells the next speech should have answered say `dropped`. |
 | Graph | Tidy tree with attack edges. Drag, scroll to zoom, `[fit]`. |
 
 Switch with `Ctrl+1`, `Ctrl+2`, `Ctrl+3`. The side panel (`Alt+1`…`5`) holds detail, analysis, round, logic and blocks. Above the view, one line says what the engine found: the keystone, and which argument something rests on alone.

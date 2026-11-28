@@ -642,7 +642,10 @@ function App() {
                 {activeView === 'outline' && flowProps && (
                   <Outliner {...flowProps} onCommit={commitNodes} findOpen={findOpen} onCloseFind={() => setFindOpen(false)} />
                 )}
-                {activeView === 'flow' && flowProps && <FlowView {...flowProps} />}
+                {activeView === 'flow' && flowProps && currentCase && (
+                  <FlowView {...flowProps} caseSide={currentCase.meta.side} onCommit={commitNodes}
+                    onUpdateSpeeches={(fn, key) => commit(c => ({ ...c, speeches: fn(c.speeches ?? []) }), key)} />
+                )}
                 {activeView === 'graph' && flowProps && <DependencyGraph {...flowProps} />}
               </div>
             </>

@@ -68,7 +68,8 @@ export function summarize(
       status,
       keystone: keystone?.node_id === n.id,
       weak: weakIds.has(n.id),
-      dead: dead.has(n.id),
+      // "Supports nothing" only means something for your own case.
+      dead: dead.has(n.id) && ownIds.has(n.id),
       removed: isRemoved,
       fell,
     })
