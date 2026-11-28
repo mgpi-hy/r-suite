@@ -265,14 +265,31 @@ export function solverAvailable(): boolean {
   return typeof window !== 'undefined' && window.crossOriginIsolated === true
 }
 
-/**
- * Turn on cross-origin isolation with WMT's coi-serviceworker shim. The page
- * reloads once; afterwards the solver can start its threads.
- */
-export function enableSolver(): void {
+const SOLVER_FLAG = 'riposte-solver'
+
+function loadIsolationShim() {
   const s = document.createElement('script')
   s.src = `${import.meta.env.BASE_URL}coi-serviceworker.min.js`
   document.head.appendChild(s)
+}
+
+/**
+ * Turn on cross-origin isolation with WMT's coi-serviceworker shim. The shim
+ * reloads as soon as its worker starts installing, so it has to run again on
+ * the next load to finish the job: the choice is remembered and
+ * resumeSolverIsolation() runs it at startup until the page is isolated.
+ */
+export function enableSolver(): void {
+  try { localStorage.setItem(SOLVER_FLAG, '1') } catch { /* the shim still works this session */ }
+  loadIsolationShim()
+}
+
+/** Call once at startup. */
+export function resumeSolverIsolation(): void {
+  if (typeof window === 'undefined' || window.crossOriginIsolated || !('serviceWorker' in navigator)) return
+  let wanted = false
+  try { wanted = localStorage.getItem(SOLVER_FLAG) === '1' } catch { /* no storage, no memory of the choice */ }
+  if (wanted) loadIsolationShim()
 }
 
 interface AnalysisReply {
