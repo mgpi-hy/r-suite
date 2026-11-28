@@ -1,5 +1,5 @@
 import { LatestRequest } from './engine/latestRequest'
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import type { Word, EtymologyStage, GraphNode, GraphEdge } from './engine/types'
 import { lookupWord, lookupForeignWord, getRelatedWords } from './engine/wiktionary'
 import { SearchBar } from './components/SearchBar'
@@ -7,9 +7,9 @@ import { LineageTimeline } from './components/LineageTimeline'
 import { DetailCard } from './components/DetailCard'
 import { EtymologyGraph } from './components/EtymologyGraph'
 import { PuzzleGame } from './components/PuzzleGame'
-import { TuiShell } from './components/TuiShell'
+import { TuiShell, TuiHeader } from './components/TuiShell'
 
-type View = 'explore' | 'rootle'
+type View = 'explore' | 'play'
 
 function buildGraphData(word: Word): { nodes: GraphNode[]; edges: GraphEdge[]; chainNodeIds: string[] } {
   const centerNode: GraphNode = {
@@ -123,12 +123,22 @@ function App() {
     { name: 'detail', ref: rightPaneRef },
   ], [])
 
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest('input, textarea, select, button, a, [contenteditable="true"], dialog, [role="dialog"]')) return
+      if (event.key === '1') setActiveView('explore')
+      if (event.key === '2') setActiveView('play')
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [])
+
   const tuiShortcuts = useMemo(() => [
     {
       category: 'Radish',
       items: [
         { keys: ['1'], description: 'Explore view' },
-        { keys: ['2'], description: 'Rootle view' },
+        { keys: ['2'], description: 'Play view' },
       ],
     },
   ], [])
@@ -372,12 +382,9 @@ function App() {
   const detailWord = selectedNodeWord ?? currentWord
 
   return (
-    <div ref={shellRef} className="flex flex-col pb-7" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
+    <div ref={shellRef} className="project-app flex flex-col" style={{ width: '100%', height: '100vh', overflow: 'hidden' }}>
       {/* Header */}
-      <header className="border-b border-[var(--color-border)] px-4 py-2 flex items-center gap-4 shrink-0 min-w-0">
-        <h1 className="font-mono text-sm font-bold tracking-[0.3em] uppercase shrink-0 text-[var(--color-amber)]">
-          RADISH
-        </h1>
+      <TuiHeader appName="radish">
         <nav className="flex gap-1">
           <button
             onClick={() => setActiveView('explore')}
@@ -390,17 +397,17 @@ function App() {
             Explore
           </button>
           <button
-            onClick={() => setActiveView('rootle')}
+            onClick={() => setActiveView('play')}
             className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'rootle'
+              activeView === 'play'
                 ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
             }`}
           >
-            Rootle
+            Play
           </button>
         </nav>
-      </header>
+      </TuiHeader>
 
       {/* Main */}
       <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
@@ -419,7 +426,7 @@ function App() {
 
               {/* Three-panel CSS Grid */}
               <div
-                className="flex-1 min-h-0 px-4 pb-4 overflow-hidden"
+                className="radish-workspace flex-1 min-h-0 overflow-hidden"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'min(160px, 12vw) minmax(0, 1fr) min(260px, 18vw)',
@@ -464,10 +471,10 @@ function App() {
             </>
           ) : (
             /* Empty state */
-            <div className="flex-1 flex flex-col items-center justify-center px-6">
+            <div className="project-empty flex-1 flex flex-col">
               <div className="w-full max-w-xl -mt-20">
                 <h2 className="font-mono text-sm font-bold tracking-[0.3em] text-center mb-1 text-[var(--color-amber)] uppercase">
-                  EXPLORE WORD ORIGINS
+                  Explore word origins
                 </h2>
                 <p className="text-center text-[var(--color-fg-dim)] font-mono text-xs tracking-wider mb-8">
                   Search any word to see its ancestry, cognates, and morphology.

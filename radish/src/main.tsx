@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './project.css'
 import App from './App.tsx'
 
 // Force overflow:hidden via JS - CSS may be overridden by Tailwind v4

@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { loadCMUDict } from './engine/cmudict'
 import { PoemInput } from './components/PoemInput'
 import { AnalysisOutput } from './components/AnalysisOutput'
-import { TuiShell } from './components/TuiShell'
+import { TuiShell, TuiHeader } from './components/TuiShell'
 import type { PoemAnalysis, AnalysisOptions } from './engine/types'
 
 function App() {
@@ -97,7 +97,7 @@ function App() {
   }
 
   return (
-    <div style={{
+    <div className="project-app" style={{
       width: '100%',
       height: '100vh',
       overflow: 'hidden',
@@ -107,25 +107,8 @@ function App() {
       paddingBottom: '28px',
     }}>
       {/* Header */}
-      <header style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        padding: '8px 16px',
-        flexShrink: 0,
-        borderBottom: '1px solid var(--color-border)',
-      }}>
-        <h1 style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '13px',
-          fontWeight: 700,
-          letterSpacing: '0.3em',
-          textTransform: 'uppercase',
-          color: 'var(--color-amber)',
-          margin: 0,
-        }}>
-          RESOUND
-        </h1>
+      <TuiHeader appName="resound">
+
 
         {/* Dict status */}
         <span style={{
@@ -136,17 +119,17 @@ function App() {
         }}>
           {dictStatus}
         </span>
-        {dictFailed && <button onClick={() => setDictAttempt(n => n + 1)}>Retry dictionary</button>}
-      </header>
-      <div className="flex flex-wrap gap-4 px-4 py-2 text-xs border-b border-border">
-        <label><input type="checkbox" checked={options.showIPA} onChange={e => setOptions(o => ({ ...o, showIPA: e.target.checked }))} /> Show IPA</label>
-        <label><input type="checkbox" checked={options.useUnicode} onChange={e => setOptions(o => ({ ...o, useUnicode: e.target.checked }))} /> Unicode scansion</label>
-        <button disabled={!analysis} onClick={exportAnalysis} className="disabled:opacity-40">Export analysis</button>
+        {dictFailed && <button className="tui-button" onClick={() => setDictAttempt(n => n + 1)}>[retry dictionary]</button>}
+      </TuiHeader>
+      <div className="resound-options">
+        <label><input type="checkbox" checked={options.showIPA} onChange={e => setOptions(o => ({ ...o, showIPA: e.target.checked }))} /> show IPA</label>
+        <label><input type="checkbox" checked={options.useUnicode} onChange={e => setOptions(o => ({ ...o, useUnicode: e.target.checked }))} /> unicode scansion</label>
+        <button className="tui-button" disabled={!analysis} onClick={exportAnalysis}>[export]</button>
       </div>
-      {error && <p role="alert" className="px-4 py-2 text-sm">{error}</p>}
+      {error && <p role="alert" className="resound-error">{error}</p>}
 
       {/* Main two-pane layout */}
-      <main style={{
+      <main className="resound-workspace" style={{
         flex: 1,
         minHeight: 0,
         display: 'grid',
@@ -161,6 +144,7 @@ function App() {
           flexDirection: 'column',
           outline: 'none',
         }}>
+          <div className="project-pane-label">poem.txt</div>
           <PoemInput
             poemText={poemText}
             poemTitle={poemTitle}
@@ -179,6 +163,7 @@ function App() {
           flexDirection: 'column',
           outline: 'none',
         }}>
+          <div className="project-pane-label">analysis / scansion</div>
           <AnalysisOutput
             analysis={analysis}
             loading={loading}

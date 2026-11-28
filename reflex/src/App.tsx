@@ -1,12 +1,12 @@
 import { createBackup, parseBackup, localDate } from './engine/backup'
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import type { SeizureEvent } from './engine/types'
 import { loadEvents, saveEvents } from './engine/store'
 import { EventLog } from './components/EventLog'
 import { EventDetail } from './components/EventDetail'
 import { StatsPanel } from './components/StatsPanel'
 import { AddEvent } from './components/AddEvent'
-import { TuiShell } from './components/TuiShell'
+import { TuiShell, TuiHeader } from './components/TuiShell'
 
 type View = 'log' | 'stats'
 
@@ -25,6 +25,17 @@ function App() {
     { name: 'log', ref: logPaneRef },
     { name: 'detail', ref: detailPaneRef },
   ], [])
+
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest('input, textarea, select, button, a, [contenteditable="true"], dialog, [role="dialog"]')) return
+      if (event.key === 'n') setShowAdd(true)
+      if (event.key === '1') { setActiveView('log'); setShowAdd(false) }
+      if (event.key === '2') { setActiveView('stats'); setShowAdd(false) }
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [])
 
   const tuiShortcuts = useMemo(() => [
     {
@@ -87,12 +98,9 @@ function App() {
   }
 
   return (
-    <div className="flex flex-col w-full h-screen overflow-hidden bg-bg pb-7">
+    <div className="project-app w-full bg-bg">
       {/* Header */}
-      <header className="border-b border-border px-4 py-2 flex items-center gap-4 shrink-0">
-        <h1 className="text-amber text-sm font-bold tracking-[0.3em] uppercase shrink-0">
-          REFLEX <span className="text-fg-dim font-normal tracking-normal">// coors' seizure log</span>
-        </h1>
+      <TuiHeader appName="reflex">
         <nav className="flex gap-1">
           <button
             onClick={() => { setActiveView('log'); setShowAdd(false) }}
@@ -128,7 +136,7 @@ function App() {
             {showAdd ? '- cancel' : '+ event'}
           </button>
         </div>
-      </header>
+      </TuiHeader>
 
       {error && <p role="alert" className="px-4 py-2 text-xs text-blood">{error}</p>}
       {/* Main */}
@@ -147,7 +155,7 @@ function App() {
           </div>
         ) : (
           <div
-            className="h-full"
+            className="reflex-workspace h-full"
             style={{
               display: 'grid',
               gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.5fr)',

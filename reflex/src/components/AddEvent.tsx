@@ -59,8 +59,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Date</label>
-        <input
+        <label htmlFor="event-date" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Date</label>
+        <input id="event-date"
           type="date"
           value={date}
           onChange={e => setDate(e.target.value)}
@@ -69,8 +69,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Label</label>
-        <input
+        <label htmlFor="event-label" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Label</label>
+        <input id="event-label"
           type="text"
           value={label}
           onChange={e => setLabel(e.target.value)}
@@ -80,8 +80,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Type</label>
-        <select
+        <label htmlFor="event-type" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Type</label>
+        <select id="event-type"
           value={type}
           onChange={e => setType(e.target.value as SeizureType)}
           className={inputStyle}
@@ -93,10 +93,10 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">
+        <label htmlFor="event-triggers-comma-separated" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">
           Triggers (comma-separated)
         </label>
-        <input
+        <input id="event-triggers-comma-separated"
           type="text"
           value={triggersStr}
           onChange={e => setTriggersStr(e.target.value)}
@@ -106,8 +106,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Features</label>
-        <textarea
+        <label htmlFor="event-features" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Features</label>
+        <textarea id="event-features"
           value={features}
           onChange={e => setFeatures(e.target.value)}
           placeholder="What happened..."
@@ -117,8 +117,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Duration</label>
-        <input
+        <label htmlFor="event-duration" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Duration</label>
+        <input id="event-duration"
           type="text"
           value={duration}
           onChange={e => setDuration(e.target.value)}
@@ -128,8 +128,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Post-Ictal</label>
-        <textarea
+        <label htmlFor="event-post-ictal" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Post-Ictal</label>
+        <textarea id="event-post-ictal"
           value={after}
           onChange={e => setAfter(e.target.value)}
           placeholder="After effects..."
@@ -139,8 +139,8 @@ export function AddEvent({ events, onAdd, onCancel }: AddEventProps) {
       </div>
 
       <div>
-        <label className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Journal Link</label>
-        <input
+        <label htmlFor="event-journal-link" className="text-[10px] text-fg-dim uppercase tracking-wider block mb-1">Journal Link</label>
+        <input id="event-journal-link"
           type="text"
           value={journal}
           onChange={e => setJournal(e.target.value)}

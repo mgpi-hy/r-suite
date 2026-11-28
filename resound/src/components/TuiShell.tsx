@@ -1,744 +1,139 @@
-import { useEffect, useState, useCallback, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { applyTheme, resolveTheme, savedTheme, themeNames, THEME_LABELS, THEME_MARKS, type ThemeName } from './themes'
 
-interface ShortcutItem {
-  keys: string[]
-  description: string
-}
-
-interface ShortcutCategory {
-  category: string
-  items: ShortcutItem[]
-}
-
+interface ShortcutCategory { category: string; items: { keys: string[]; description: string }[] }
 interface TuiShellProps {
   appName: string
   panes: { name: string; ref: RefObject<HTMLElement | null> }[]
   shortcuts: ShortcutCategory[]
   siteUrl?: string
 }
+const APPS = ['radish', 'recount', 'reflex', 'resound', 'riposte', 'flowsheet']
+const DESCRIPTIONS = ['word origins / root forge', 'personal data explorer', 'event log / patterns', 'prosody / scansion', 'argument editor / analysis', 'debate flow / round timer']
+const interactive = 'input, textarea, select, button, a, [contenteditable="true"], [role="textbox"], [role="dialog"], dialog'
 
-// Same themes as the website
-const THEMES = {
-  default: {
-    bg: '#0d0d0d',
-    bgSecondary: '#111414',
-    text: '#e5e7eb',
-    dim: '#6b7280',
-    bright: '#f3f4f6',
-    border: '#004d40',
-    cyan: '#00ffff',
-    ice: '#a5f3fc',
-    rust: '#b7410e',
-    blood: '#ff2a00',
-    amber: '#ffb432',
-    selection: '#b7410e',
-  },
-  gruvbox: {
-    bg: '#282828',
-    bgSecondary: '#3c3836',
-    text: '#ebdbb2',
-    dim: '#928374',
-    bright: '#fbf1c7',
-    border: '#3c3836',
-    cyan: '#83a598',
-    ice: '#8ec07c',
-    rust: '#cc241d',
-    blood: '#fb4934',
-    amber: '#fabd2f',
-    selection: '#458588',
-  },
-  dracula: {
-    bg: '#282a36',
-    bgSecondary: '#44475a',
-    text: '#f8f8f2',
-    dim: '#6272a4',
-    bright: '#f8f8f2',
-    border: '#44475a',
-    cyan: '#8be9fd',
-    ice: '#bd93f9',
-    rust: '#ff5555',
-    blood: '#ff6e6e',
-    amber: '#f1fa8c',
-    selection: '#ff79c6',
-  },
-  bloodmoon: {
-    bg: '#0a0a0a',
-    bgSecondary: '#1a0000',
-    text: '#d4d4d4',
-    dim: '#666666',
-    bright: '#e0e0e0',
-    border: '#1a0000',
-    cyan: '#ff6b6b',
-    ice: '#ff8888',
-    rust: '#8b0000',
-    blood: '#dc143c',
-    amber: '#ff4444',
-    selection: '#8b0000',
-  },
-  seraph: {
-    bg: '#fefefe',
-    bgSecondary: '#e8e8e8',
-    text: '#2d2d2d',
-    dim: '#666666',
-    bright: '#1a1a1a',
-    border: '#e8e8e8',
-    cyan: '#4a90d9',
-    ice: '#87ceeb',
-    rust: '#7c5295',
-    blood: '#9966cc',
-    amber: '#daa520',
-    selection: '#b8860b',
-  },
-} as const
-
-type ThemeName = keyof typeof THEMES
-
-function applyTheme(name: ThemeName) {
-  const t = THEMES[name]
-  const root = document.documentElement
-  root.style.setProperty('--color-bg', t.bg)
-  root.style.setProperty('--color-bg-secondary', t.bgSecondary)
-  root.style.setProperty('--color-fg', t.text)
-  root.style.setProperty('--color-fg-dim', t.dim)
-  root.style.setProperty('--color-fg-bright', t.bright)
-  root.style.setProperty('--color-border', t.border)
-  root.style.setProperty('--color-pine', t.cyan)
-  root.style.setProperty('--color-pine-dim', t.border)
-  root.style.setProperty('--color-pine-bright', t.ice)
-  root.style.setProperty('--color-cyan', t.cyan)
-  root.style.setProperty('--color-rust', t.rust)
-  root.style.setProperty('--color-rust-bright', t.blood)
-  root.style.setProperty('--color-blood', t.blood)
-  root.style.setProperty('--color-sand', t.amber)
-  root.style.setProperty('--color-amber', t.amber)
-  root.style.setProperty('--color-selection', t.selection)
-  root.style.setProperty('--color-sage', t.ice)
-  root.style.setProperty('--color-slate', t.dim)
-
-  // Also update body bg directly for apps using inline styles
-  document.body.style.backgroundColor = t.bg
-  document.body.style.color = t.text
+export function TuiHeader({ appName, children }: { appName: string; children?: ReactNode }) {
+  return <header className="tui-header"><a className="tui-home" href="/">~/SYNESTHEIZURE</a><span className="tui-app-path">/ {appName}</span><div className="tui-header-tools">{children}</div></header>
 }
 
-const APPS = ['radish', 'resound', 'recount', 'reflex', 'riposte'] as const
+export function TuiShell({ appName, panes, shortcuts, siteUrl = '/' }: TuiShellProps) {
+  const [theme, setTheme] = useState<ThemeName>(savedTheme)
+  const [dialog, setDialog] = useState<'theme' | 'help' | 'apps' | null>(null)
+  const [input, setInput] = useState('')
+  const [lines, setLines] = useState<string[]>([])
+  const [expanded, setExpanded] = useState(false)
+  const [paneName, setPaneName] = useState('ready')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const footerRef = useRef<HTMLElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const outputRef = useRef<HTMLDivElement>(null)
+  const history = useRef<string[]>([])
+  const historyIndex = useRef(-1)
+  const draft = useRef('')
+  const returnFocus = useRef<HTMLElement | null>(null)
 
-interface CliLine {
-  type: 'input' | 'output' | 'error'
-  text: string
-}
+  useEffect(() => { applyTheme(theme) }, [theme])
+  useLayoutEffect(() => {
+    document.documentElement.dataset.project = appName
+    const footer = footerRef.current
+    if (!footer) return
+    const resize = new ResizeObserver(() => document.documentElement.style.setProperty('--tui-footer-height', `${footer.offsetHeight}px`))
+    document.documentElement.style.setProperty('--tui-footer-height', `${footer.offsetHeight}px`)
+    resize.observe(footer)
+    return () => resize.disconnect()
+  }, [appName])
+  useEffect(() => {
+    const modal = dialogRef.current
+    if (!modal) return
+    if (dialog && !modal.open) { returnFocus.current = document.activeElement as HTMLElement; modal.showModal() }
+    if (!dialog && modal.open) { modal.close(); returnFocus.current?.focus({ preventScroll: true }) }
+  }, [dialog])
+  useEffect(() => { if (expanded) outputRef.current?.scrollTo(0, outputRef.current.scrollHeight) }, [lines, expanded])
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || document.querySelector('dialog[open]')) return
+      if (event.key === 'F6') {
+        const available = panes.filter(pane => pane.ref.current?.getClientRects().length)
+        if (!available.length) return
+        event.preventDefault()
+        const current = available.findIndex(pane => pane.ref.current?.contains(document.activeElement))
+        const next = available[(current + (event.shiftKey ? -1 : 1) + available.length) % available.length]
+        next.ref.current?.focus({ preventScroll: true }); setPaneName(next.name)
+        return
+      }
+      if ((event.target as HTMLElement).closest(interactive)) return
+      if (event.key === ':') { event.preventDefault(); inputRef.current?.focus() }
+      if (event.key === '?') { event.preventDefault(); setDialog('help') }
+      if (event.key === 't') { event.preventDefault(); setDialog('theme') }
+      if (event.key === 'j' || event.key === 'k') {
+        const pane = panes.find(item => item.ref.current?.contains(document.activeElement))?.ref.current
+        if (pane) { event.preventDefault(); pane.scrollBy({ top: event.key === 'j' ? 64 : -64, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }
+      }
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [panes])
 
-export function TuiShell({ appName, panes, shortcuts, siteUrl = 'https://synestheizure.net' }: TuiShellProps) {
-  const [showShortcuts, setShowShortcuts] = useState(false)
-  const [showThemes, setShowThemes] = useState(false)
-  const [showCli, setShowCli] = useState(false)
-  const [cliInput, setCliInput] = useState('')
-  const [cliHistory, setCliHistory] = useState<CliLine[]>([])
-  const [cmdHistory, setCmdHistory] = useState<string[]>([])
-  const [cmdIndex, setCmdIndex] = useState(-1)
-  const [focusIndex, setFocusIndex] = useState(-1)
-  const cliInputRef = useRef<HTMLInputElement>(null)
-  const cliScrollRef = useRef<HTMLDivElement>(null)
-  const [theme, setTheme] = useState<ThemeName>(() => {
+  function changeTheme(next: ThemeName) {
+    setTheme(next)
     try {
-      const saved = localStorage.getItem('r-suite-theme')
-      if (saved && saved in THEMES) return saved as ThemeName
-    } catch {}
-    return 'default'
-  })
+      localStorage.setItem('r-suite-theme', next)
+      const raw = localStorage.getItem('synestheizure-state')
+      const state = raw ? JSON.parse(raw) : {}
+      localStorage.setItem('synestheizure-state', JSON.stringify({ ...state, theme: next }))
+    } catch { /* Themes also work when storage is unavailable. */ }
+  }
+  function run() {
+    const command = input.trim()
+    if (!command) return
+    history.current = [...history.current.slice(-49), command]; historyIndex.current = -1
+    setInput('')
+    const [verb, arg] = command.toLowerCase().split(/\s+/)
+    let result = ''
+    if (verb === 'clear') { setLines([]); return }
+    if (verb === 'help') result = `help · ls · cd <project> · theme <${themeNames.join('|')}> · pwd · whoami · clear`
+    else if (verb === 'ls') result = APPS.map(app => `${app}/`).join('  ')
+    else if (verb === 'pwd') result = `~/projects/${appName}`
+    else if (verb === 'whoami') result = 'guest@synestheizure'
+    else if (verb === 'theme') {
+      const next = arg && resolveTheme(arg)
+      if (!arg) setDialog('theme')
+      else if (next) { changeTheme(next); result = `theme: ${next}` }
+      else result = `Unknown theme. Choose: ${themeNames.join(', ')}`
+    } else if (verb === 'cd' || verb === 'open') {
+      const target = (arg || '').replace(/^\//, '').replace(/\/$/, '')
+      if (APPS.includes(target)) window.location.assign(`/${target}/index.html`)
+      else if (['', '~', '..', 'main', 'home'].includes(target)) window.location.assign(siteUrl)
+      else result = `Unknown project: ${arg}. Type ls to list projects.`
+    } else result = `Command not found: ${verb}. Type help.`
+    setLines(previous => [...previous, `$ ${command}`, ...(result ? [result] : [])].slice(-80))
+  }
 
-  // Apply theme on mount and change
-  useEffect(() => {
-    applyTheme(theme)
-    try { localStorage.setItem('r-suite-theme', theme) } catch {}
-  }, [theme])
-
-  const t = THEMES[theme]
-
-  const isInputFocused = useCallback(() => {
-    const el = document.activeElement
-    if (el === cliInputRef.current) return false // CLI input is handled separately
-    return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
-  }, [])
-
-  // Auto-scroll CLI output
-  useEffect(() => {
-    if (cliScrollRef.current) {
-      cliScrollRef.current.scrollTop = cliScrollRef.current.scrollHeight
-    }
-  }, [cliHistory])
-
-  // Focus CLI input when opened
-  useEffect(() => {
-    if (showCli) {
-      setTimeout(() => cliInputRef.current?.focus(), 50)
-    }
-  }, [showCli])
-
-  const addOutput = useCallback((text: string, type: 'output' | 'error' = 'output') => {
-    setCliHistory(prev => [...prev, { type, text }])
-  }, [])
-
-  const handleCliSubmit = useCallback(() => {
-    const raw = cliInput.trim()
-    if (!raw) return
-
-    setCliHistory(prev => [...prev, { type: 'input', text: raw }])
-    setCmdHistory(prev => [raw, ...prev].slice(0, 50))
-    setCmdIndex(-1)
-    setCliInput('')
-
-    const parts = raw.split(/\s+/)
-    const cmd = parts[0].toLowerCase()
-    const args = parts.slice(1)
-
-    switch (cmd) {
-      case 'help': {
-        addOutput('Available commands:')
-        addOutput('  cd <path>      Navigate (cd .., cd /, cd radish, cd resound, cd recount)')
-        addOutput('  ls             List available apps')
-        addOutput('  theme [name]   Show or change theme (default, gruvbox, dracula, bloodmoon, seraph)')
-        addOutput('  clear          Clear CLI output')
-        addOutput('  pwd            Show current path')
-        addOutput('  whoami         About this app')
-        addOutput('  help           Show this help')
-        break
-      }
-      case 'clear': {
-        setCliHistory([])
-        break
-      }
-      case 'pwd': {
-        addOutput(`~/SYNESTHEIZURE/${appName.toUpperCase()}`)
-        break
-      }
-      case 'ls': {
-        const apps = APPS.map(a => a === appName ? `${a}/  <-- you are here` : `${a}/`)
-        addOutput('~/SYNESTHEIZURE/')
-        apps.forEach(a => addOutput(`  ${a}`))
-        break
-      }
-      case 'cd': {
-        const target = (args[0] || '').replace(/\/$/, '').toLowerCase()
-        if (!target || target === '~' || target === '/' || target === 'main') {
-          window.location.href = siteUrl
-        } else if (target === '..' || target === '~/synestheizure' || target === 'synestheizure') {
-          window.location.href = siteUrl
-        } else if (APPS.includes(target as typeof APPS[number])) {
-          if (target === appName) {
-            addOutput(`Already in ${appName}`)
-          } else {
-            window.location.href = `${siteUrl}/${target}/`
+  return <>
+    <footer className="tui-footer" ref={footerRef} onFocus={() => setExpanded(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setExpanded(false) }}>
+      {expanded && lines.length > 0 && <div ref={outputRef} className="tui-transcript" role="log" aria-label="Command output">{lines.map((line, index) => <div key={index}>{line}</div>)}</div>}
+      <form className="tui-prompt" onSubmit={event => { event.preventDefault(); run() }}>
+        <label htmlFor="project-command">$</label>
+        <input id="project-command" ref={inputRef} aria-label="Terminal command" autoComplete="off" autoCapitalize="off" spellCheck={false} value={input} placeholder="help · theme · cd" onChange={event => setInput(event.target.value)} onKeyDown={event => {
+          if (event.key === 'Escape') { event.preventDefault(); inputRef.current?.blur(); setExpanded(false) }
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault()
+            if (historyIndex.current === -1) draft.current = input
+            const next = event.key === 'ArrowUp' ? Math.min(history.current.length - 1, historyIndex.current + 1) : Math.max(-1, historyIndex.current - 1)
+            historyIndex.current = next
+            setInput(next === -1 ? draft.current : history.current[history.current.length - 1 - next] || '')
           }
-        } else {
-          addOutput(`cd: no such directory: ${target}`, 'error')
-          addOutput('Try: cd radish, cd resound, cd recount, cd ..')
-        }
-        break
-      }
-      case 'theme': {
-        const name = args[0]?.toLowerCase()
-        if (!name) {
-          addOutput(`Current theme: ${theme}`)
-          addOutput(`Available: ${Object.keys(THEMES).join(', ')}`)
-        } else if (name in THEMES) {
-          setTheme(name as ThemeName)
-          addOutput(`Theme set to: ${name}`)
-        } else {
-          addOutput(`Unknown theme: ${name}`, 'error')
-          addOutput(`Available: ${Object.keys(THEMES).join(', ')}`)
-        }
-        break
-      }
-      case 'whoami': {
-        addOutput(`${appName} — part of the SYNESTHEIZURE r-suite`)
-        const descriptions: Record<string, string> = {
-          radish: 'Etymology visualizer and word origin explorer',
-          resound: 'Prosody analyzer for poetry and verse',
-          recount: 'Personal data archaeology dashboard',
-          reflex: 'Seizure event tracker and pattern analyzer',
-          riposte: 'Computational argument evaluator for debate',
-        }
-        addOutput(descriptions[appName] || '')
-        break
-      }
-      default: {
-        addOutput(`command not found: ${cmd}`, 'error')
-        addOutput('Type "help" for available commands')
-      }
-    }
-  }, [cliInput, appName, siteUrl, theme, addOutput, setTheme])
-
-  const handleCliKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      handleCliSubmit()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      setShowCli(false)
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      if (cmdHistory.length > 0) {
-        const next = Math.min(cmdIndex + 1, cmdHistory.length - 1)
-        setCmdIndex(next)
-        setCliInput(cmdHistory[next])
-      }
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      if (cmdIndex > 0) {
-        const next = cmdIndex - 1
-        setCmdIndex(next)
-        setCliInput(cmdHistory[next])
-      } else {
-        setCmdIndex(-1)
-        setCliInput('')
-      }
-    }
-  }, [handleCliSubmit, cmdHistory, cmdIndex])
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      // : opens CLI (vim-style, not in inputs)
-      if (e.key === ':' && !e.ctrlKey && !e.metaKey && !isInputFocused() && !showShortcuts && !showCli) {
-        e.preventDefault()
-        setShowCli(true)
-        setShowThemes(false)
-        return
-      }
-
-      // ? toggles shortcuts overlay (not in inputs)
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
-        e.preventDefault()
-        setShowShortcuts(prev => !prev)
-        setShowThemes(false)
-        return
-      }
-
-      // t toggles theme picker (not in inputs)
-      if (e.key === 't' && !e.ctrlKey && !e.metaKey && !isInputFocused() && !showShortcuts) {
-        e.preventDefault()
-        setShowThemes(prev => !prev)
-        return
-      }
-
-      // Escape closes any overlay
-      if (e.key === 'Escape') {
-        if (showCli) { setShowCli(false); return }
-        if (showShortcuts) { setShowShortcuts(false); return }
-        if (showThemes) { setShowThemes(false); return }
-      }
-
-      // Tab cycles panes (not in inputs, not with modifiers)
-      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !isInputFocused() && panes.length > 0) {
-        e.preventDefault()
-        const next = e.shiftKey
-          ? (focusIndex <= 0 ? panes.length - 1 : focusIndex - 1)
-          : (focusIndex + 1) % panes.length
-        setFocusIndex(next)
-        panes[next]?.ref.current?.focus()
-        return
-      }
-
-      // j/k scroll active pane (not in inputs)
-      if ((e.key === 'j' || e.key === 'k') && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
-        const pane = focusIndex >= 0 ? panes[focusIndex]?.ref.current : null
-        if (pane) {
-          pane.scrollBy({ top: e.key === 'j' ? 80 : -80, behavior: 'smooth' })
-        }
-        return
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [showShortcuts, showThemes, showCli, focusIndex, panes, isInputFocused])
-
-  const allShortcuts: ShortcutCategory[] = [
-    ...shortcuts,
-    {
-      category: 'Global',
-      items: [
-        { keys: [':'], description: 'Open command line' },
-        { keys: ['?'], description: 'Toggle keyboard shortcuts' },
-        { keys: ['t'], description: 'Toggle theme picker' },
-        { keys: ['Tab'], description: 'Cycle focus between panes' },
-        { keys: ['j', 'k'], description: 'Scroll active pane' },
-        { keys: ['Esc'], description: 'Close overlay' },
-      ],
-    },
-  ]
-
-  const themeNames = Object.keys(THEMES) as ThemeName[]
-
-  return (
-    <>
-      {/* CLI */}
-      {showCli && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            left: 0,
-            right: 0,
-            zIndex: 42,
-            fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-            fontSize: '12px',
-          }}
-        >
-          {/* CLI output history */}
-          {cliHistory.length > 0 && (
-            <div
-              ref={cliScrollRef}
-              style={{
-                maxHeight: '200px',
-                overflowY: 'auto',
-                background: t.bg,
-                borderTop: `1px solid ${t.border}`,
-                borderLeft: `1px solid ${t.border}`,
-                borderRight: `1px solid ${t.border}`,
-                padding: '6px 12px',
-              }}
-            >
-              {cliHistory.map((line, i) => (
-                <div key={i} style={{
-                  color: line.type === 'input' ? t.cyan
-                    : line.type === 'error' ? t.blood
-                    : t.text,
-                  lineHeight: '1.5',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                }}>
-                  {line.type === 'input' ? `$ ${line.text}` : `  ${line.text}`}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* CLI input */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              background: t.bg,
-              borderTop: `1px solid ${t.border}`,
-              borderBottom: `1px solid ${t.border}`,
-              padding: '4px 12px',
-            }}
-          >
-            <span style={{ color: t.amber, marginRight: '8px', fontWeight: 600 }}>
-              ~/SYNESTHEIZURE/{appName.toUpperCase()} $
-            </span>
-            <input
-              ref={cliInputRef}
-              type="text"
-              value={cliInput}
-              onChange={e => setCliInput(e.target.value)}
-              onKeyDown={handleCliKeyDown}
-              placeholder='Type "help" for commands'
-              style={{
-                flex: 1,
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: t.bright,
-                fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-                fontSize: '12px',
-                caretColor: t.cyan,
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Status bar */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '3px 12px',
-          background: `${t.border}4d`,
-          borderTop: `1px solid ${t.border}`,
-          fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-          fontSize: '11px',
-          zIndex: 40,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <a
-            href={siteUrl}
-            style={{
-              color: t.dim,
-              textDecoration: 'none',
-            }}
-          >
-            ~/SYNESTHEIZURE
-          </a>
-          <span style={{ color: t.dim }}>/</span>
-          <span style={{ color: t.amber, fontWeight: 600 }}>
-            {appName.toUpperCase()}
-          </span>
-
-          <span style={{ color: t.dim, margin: '0 6px' }}>|</span>
-
-          {/* Sister app links */}
-          {['main', 'radish', 'resound', 'recount'].filter(a => a !== appName).map(app => (
-            <a
-              key={app}
-              href={app === 'main' ? siteUrl : `${siteUrl}/${app}/`}
-              style={{
-                color: t.dim,
-                textDecoration: 'none',
-                fontSize: '10px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginRight: '8px',
-              }}
-              onMouseEnter={e => e.currentTarget.style.color = t.cyan}
-              onMouseLeave={e => e.currentTarget.style.color = t.dim}
-            >
-              {app}
-            </a>
-          ))}
-
-          {focusIndex >= 0 && panes[focusIndex] && (
-            <span
-              style={{
-                padding: '1px 8px',
-                background: t.border,
-                color: t.text,
-                fontSize: '10px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                marginLeft: '4px',
-              }}
-            >
-              {panes[focusIndex].name}
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* Theme indicator */}
-          <button
-            onClick={() => setShowThemes(prev => !prev)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: t.dim,
-              cursor: 'pointer',
-              fontSize: '10px',
-              fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              padding: '0 4px',
-            }}
-          >
-            {theme}
-          </button>
-
-          <span style={{ color: `${t.text}80` }}>
-            <kbd style={{ padding: '0 4px', background: t.border, color: t.cyan, fontSize: '10px' }}>:</kbd> cmd
-            {' '}
-            <kbd style={{ padding: '0 4px', background: t.border, color: t.cyan, fontSize: '10px' }}>?</kbd> keys
-          </span>
-        </div>
+        }} />
+      </form>
+      <div className="tui-status"><span className="tui-status-path">~/projects/{appName}</span><span className="tui-status-pane">[{paneName}]</span><span className="tui-weave" aria-hidden="true">{THEME_MARKS[theme]}</span><div className="tui-status-actions"><button type="button" onClick={() => setDialog('apps')}>projects</button><button type="button" onClick={() => setDialog('theme')}>{theme === 'bromber' ? 'Brómber' : theme}</button><button type="button" onClick={() => setDialog('help')}>? keys</button></div></div>
+    </footer>
+    <dialog className="tui-dialog" ref={dialogRef} aria-labelledby="tui-dialog-title" onCancel={event => { event.preventDefault(); setDialog(null) }}>
+      <div className="tui-dialog-heading"><h2 id="tui-dialog-title">{dialog === 'theme' ? '/etc/themes' : dialog === 'apps' ? '~/projects' : 'help.txt'}</h2><button type="button" aria-label="Close dialog" onClick={() => setDialog(null)}>[esc / close]</button></div>
+      <div className="tui-dialog-body">
+        {dialog === 'theme' && themeNames.map(name => <button type="button" className="tui-choice" key={name} aria-pressed={theme === name} onClick={() => { changeTheme(name); setDialog(null) }}><span>{theme === name ? '[x]' : '[ ]'} {name === 'bromber' ? 'Brómber' : name}</span><small>{THEME_LABELS[name]}</small></button>)}
+        {dialog === 'apps' && APPS.map((app, index) => <a className="tui-choice" href={`/${app}/index.html`} key={app}><span>{app === appName ? '>' : ' '} {app}/</span><small>{DESCRIPTIONS[index]}</small></a>)}
+        {dialog === 'help' && [...shortcuts, { category: 'Terminal', items: [{ keys: ['F6', 'Shift+F6'], description: 'Next / previous pane' }, { keys: ['Tab'], description: 'Next control' }, { keys: [':'], description: 'Command line' }, { keys: ['t', '?'], description: 'Themes / help (outside controls)' }, { keys: ['Esc'], description: 'Close dialog or fold command line' }] }].map((category, index) => <section key={index}><h3>{category.category}</h3><dl>{category.items.map((item, i) => <div key={i}><dt>{item.keys.join(' / ')}</dt><dd>{item.description}</dd></div>)}</dl></section>)}
       </div>
-
-      {/* Theme picker popover */}
-      {showThemes && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '28px',
-            right: '12px',
-            background: t.bg,
-            border: `1px solid ${t.border}`,
-            padding: '8px',
-            zIndex: 45,
-            fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-            fontSize: '11px',
-            minWidth: '120px',
-          }}
-        >
-          <div style={{
-            fontSize: '10px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            color: t.amber,
-            fontWeight: 600,
-            marginBottom: '6px',
-            padding: '0 4px',
-          }}>
-            THEME
-          </div>
-          {themeNames.map(name => (
-            <button
-              key={name}
-              onClick={() => { setTheme(name); setShowThemes(false) }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                width: '100%',
-                padding: '4px 8px',
-                background: theme === name ? t.border : 'transparent',
-                border: 'none',
-                color: theme === name ? t.cyan : t.text,
-                cursor: 'pointer',
-                fontSize: '11px',
-                fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-                textAlign: 'left',
-              }}
-            >
-              {/* Color preview dots */}
-              <span style={{ display: 'flex', gap: '2px' }}>
-                <span style={{ width: '6px', height: '6px', background: THEMES[name].cyan, display: 'inline-block' }} />
-                <span style={{ width: '6px', height: '6px', background: THEMES[name].amber, display: 'inline-block' }} />
-                <span style={{ width: '6px', height: '6px', background: THEMES[name].rust, display: 'inline-block' }} />
-              </span>
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Shortcut overlay */}
-      {showShortcuts && (
-        <>
-          <div
-            onClick={() => setShowShortcuts(false)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(13, 13, 13, 0.85)',
-              zIndex: 50,
-            }}
-          />
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 50,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px',
-              pointerEvents: 'none',
-            }}
-          >
-            <div
-              onClick={e => e.stopPropagation()}
-              style={{
-                background: t.bg,
-                border: `1px solid ${t.border}`,
-                maxWidth: '560px',
-                width: '100%',
-                maxHeight: '80vh',
-                overflowY: 'auto',
-                pointerEvents: 'auto',
-                fontFamily: "'JetBrains Mono', 'IBM Plex Mono', monospace",
-              }}
-            >
-              {/* Header */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 16px',
-                  borderBottom: `1px solid ${t.border}`,
-                }}
-              >
-                <h2 style={{ color: t.amber, fontWeight: 700, fontSize: '14px', margin: 0 }}>
-                  KEYBOARD SHORTCUTS
-                </h2>
-                <button
-                  onClick={() => setShowShortcuts(false)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: t.text,
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    padding: '0 4px',
-                  }}
-                >
-                  x
-                </button>
-              </div>
-
-              {/* Categories */}
-              <div style={{ padding: '12px 16px' }}>
-                {allShortcuts.map(cat => (
-                  <div key={cat.category} style={{ marginBottom: '16px' }}>
-                    <h3
-                      style={{
-                        color: t.cyan,
-                        fontWeight: 600,
-                        fontSize: '11px',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.1em',
-                        marginBottom: '6px',
-                      }}
-                    >
-                      {cat.category}
-                    </h3>
-                    {cat.items.map((item, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '3px 0',
-                        }}
-                      >
-                        <span style={{ color: t.text, fontSize: '12px' }}>
-                          {item.description}
-                        </span>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          {item.keys.map((key, j) => (
-                            <kbd
-                              key={j}
-                              style={{
-                                padding: '1px 8px',
-                                background: t.border,
-                                color: t.cyan,
-                                fontSize: '11px',
-                                border: `1px solid ${t.border}80`,
-                              }}
-                            >
-                              {key}
-                            </kbd>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-
-              {/* Footer */}
-              <div
-                style={{
-                  padding: '8px 16px',
-                  borderTop: `1px solid ${t.border}80`,
-                  textAlign: 'center',
-                  fontSize: '10px',
-                  color: `${t.text}66`,
-                }}
-              >
-                Press <kbd style={{ padding: '0 4px', background: t.border }}>?</kbd> or{' '}
-                <kbd style={{ padding: '0 4px', background: t.border }}>Esc</kbd> to close
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-    </>
-  )
+    </dialog>
+  </>
 }

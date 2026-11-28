@@ -3,7 +3,7 @@ import type { Platform, PlatformData } from './parsers/index.ts';
 import { parseForPlatform } from './parsers/index.ts';
 import UploadZone from './components/UploadZone.tsx';
 import Dashboard from './components/Dashboard.tsx';
-import { TuiShell } from './components/TuiShell.tsx';
+import { TuiShell, TuiHeader } from './components/TuiShell.tsx';
 
 const STORAGE_KEY = 'recount-datasets';
 
@@ -74,6 +74,16 @@ export default function App() {
     { name: showUpload ? 'upload' : 'dashboard', ref: mainPaneRef },
   ], [showUpload]);
 
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || (event.target as HTMLElement).closest('input, textarea, select, button, a, [contenteditable="true"], dialog, [role="dialog"]')) return
+      if (event.key === 'u') setShowUpload(value => !value || datasets.length === 0)
+      if (event.key === 'd' && datasets.length > 0) setShowUpload(false)
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [datasets.length])
+
   const tuiShortcuts = useMemo(() => [
     {
       category: 'Recount',
@@ -114,19 +124,10 @@ export default function App() {
   const hasDashboard = datasets.length > 0;
 
   return (
-    <div className="w-full h-full bg-bg flex flex-col pb-7">
+    <div className="project-app w-full bg-bg">
       {/* Top bar */}
-      <header className="flex-none border-b border-border px-6 py-3 flex items-center justify-between">
-        <div className="flex items-baseline gap-3">
-          <h1
-            className="text-amber text-sm font-bold tracking-[0.3em] uppercase cursor-pointer"
-            onClick={() => {
-              setShowUpload(true);
-              setError(null);
-            }}
-          >
-            RECOUNT
-          </h1>
+      <TuiHeader appName="recount"><div className="flex items-baseline gap-3">
+
           <span className="text-fg-dim text-xs tracking-wider">
             personal data archaeology
           </span>
@@ -154,22 +155,22 @@ export default function App() {
             </span>
           )}
         </div>
-      </header>
+      </TuiHeader>
 
       {/* Main content */}
       <main ref={mainPaneRef} tabIndex={-1} className="flex-1 overflow-hidden outline-none">
         {/* Upload panel */}
         {showUpload && (
-          <div className="h-full flex flex-col items-center justify-center px-6 overflow-y-auto">
+          <div className="recount-upload h-full flex flex-col overflow-y-auto">
             {!hasDashboard && (
-              <div className="mb-12 text-center">
+              <div className="mb-7">
                 <h2 className="text-amber text-sm font-bold tracking-[0.3em] uppercase mb-2">
-                  RECOUNT
+                  # Explore your data
                 </h2>
                 <p className="text-fg-dim text-xs tracking-[0.2em] uppercase">
-                  personal data archaeology
+                  Import an archive, then explore its patterns.
                 </p>
-                <div className="mt-4 text-fg-dim text-xs max-w-md mx-auto leading-relaxed">
+                <div className="mt-4 text-fg-dim text-xs max-w-xl leading-relaxed">
                   Upload your data exports. Twitter archives, Spotify history,
                   Reddit comments, Discord messages, ChatGPT conversations,
                   Claude chats, and more. Load as many platforms as you want.
