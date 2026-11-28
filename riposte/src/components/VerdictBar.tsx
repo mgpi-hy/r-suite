@@ -60,8 +60,7 @@ export function VerdictBar({
           <span className="rp-tag rp-key">keystone</span>{' '}
           {ref(keystone.node_id)}
           {affected.length > 0
-            ? <>: lose it and {affected.length} argument{affected.length === 1 ? '' : 's'} go with it{' '}
-                <span className="rp-dim">({affected.slice(0, 3).map(id => labelOf(nodes, speeches, id)).join(', ')}{affected.length > 3 ? '…' : ''})</span></>
+            ? <span title={affected.map(id => labelOf(nodes, speeches, id)).join('\n')}>: lose it and {affected.length} argument{affected.length === 1 ? '' : 's'} go with it</span>
             : <span className="rp-dim">: {keystone.description}</span>}
           {' '}<button type="button" className="rp-btn-inline" onClick={() => onCutKeystone(keystone.node_id)}>[cut it]</button>
         </div>
