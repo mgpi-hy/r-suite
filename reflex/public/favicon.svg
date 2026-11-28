@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+<title>reflex</title>
+<rect width="16" height="16" rx="2" fill="#120f1e"/>
+<path fill="#86d7bf" d="M2 7h2v1h-2zM12 7h2v1h-2zM0 8h2v1h-2zM4 8h2v1h-2zM11 8h1v1h-1zM14 8h2v1h-2zM5 9h1v1h-1zM11 9h1v1h-1zM10 10h1v1h-1z"/>
+<path fill="#ff8a78" d="M8 2h1v1h-1zM8 3h1v1h-1zM7 4h2v1h-2zM7 5h1v1h-1zM9 5h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM7 7h1v1h-1zM9 7h1v1h-1zM7 8h1v1h-1zM9 8h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM9 11h1v1h-1zM9 12h1v1h-1z"/>
+</svg>
