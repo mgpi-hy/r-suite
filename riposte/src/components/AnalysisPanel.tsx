@@ -52,22 +52,21 @@ export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCu
         </div>
       )}
 
-      <Section title="single points of failure" count={chokepoints.length} open={chokepoints.length > 0}>
+      <Section title="lines with only one support" count={chokepoints.length} open={chokepoints.length > 0}>
         <ul className="rp-list">
           {chokepoints.map(c => (
             <li key={`${c.node_id}-${c.sole_supporter_id}`}>
               {ref(c.node_id)} rests on {ref(c.sole_supporter_id)} alone
-              <span className="rp-dim"> · criticality {c.criticality.toFixed(2)}</span>
             </li>
           ))}
         </ul>
       </Section>
 
-      <Section title="most damaging to lose" count={vulns.length}>
+      <Section title="biggest losses if answered" count={vulns.length}>
         <ol className="rp-list">
           {vulns.map(v => (
             <li key={v.node_id}>
-              {ref(v.node_id)} <span className="rp-dim">· score {v.impact_score.toFixed(1)}, takes {v.impact_count}</span>{' '}
+              {ref(v.node_id)} <span className="rp-dim">· takes {v.impact_count} with it</span>{' '}
               <button type="button" className="rp-btn-inline" onClick={() => onCut(v.node_id)}>[cut]</button>
             </li>
           ))}
@@ -79,13 +78,13 @@ export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCu
           {result.weak_links.map(w => (
             <li key={`${w.source_id}-${w.target_id}`}>
               {ref(w.source_id)} → {ref(w.target_id)}
-              <span className="rp-dim"> · {w.effective_strength.toFixed(2)}, low {w.weak_dimension.toLowerCase()}</span>
+              <span className="rp-dim"> · {w.weak_dimension === 'Authority' ? 'weak source' : w.weak_dimension === 'Confidence' ? 'weak reasoning' : 'weak reasoning and source'}</span>
             </li>
           ))}
         </ul>
       </Section>
 
-      <Section title="unbroken chains" count={result.linear_chains.length}>
+      <Section title="chains with no backup" count={result.linear_chains.length}>
         <ul className="rp-list">
           {result.linear_chains.map(c => (
             <li key={c.path.join('>')}>
@@ -95,7 +94,7 @@ export function AnalysisPanel({ result, summary, nodes, speeches, onSelect, onCu
         </ul>
       </Section>
 
-      <Section title="dead weight" count={result.dead_nodes.length}>
+      <Section title="not tied to your value or impacts" count={result.dead_nodes.length}>
         <ul className="rp-list">{result.dead_nodes.map(id => <li key={id}>{ref(id)}</li>)}</ul>
       </Section>
 

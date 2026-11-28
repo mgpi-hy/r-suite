@@ -319,7 +319,6 @@ li.is-current .rp-case-title { color: var(--rp-hue); }
 .rp-flow2-card input { flex: 1 1 0; width: 0; min-width: 4ch; border-bottom-color: transparent !important; text-overflow: ellipsis; }
 .rp-flow2-card input:focus { border-bottom-color: var(--rp-hue) !important; }
 .rp-flow2-card.is-selected { background: var(--color-bg-secondary); }
-.rp-flow2-card.is-out input { text-decoration: line-through var(--color-blood); color: var(--rp-dim); }
 .rp-flow2-card.is-removed { opacity: .35; }
 .rp-flow2-card.is-keystone input { color: var(--color-amber); }
 .rp-flow2-type { color: var(--rp-faint); text-transform: uppercase; flex: none; }
@@ -329,3 +328,21 @@ li.is-current .rp-case-title { color: var(--rp-hue); }
 .rp-flow2-answer { padding-left: 3ch; }
 .rp-flow2-answer input, .rp-flow2-add input { width: 100%; }
 .rp-flow2-add { padding: 0 1ch var(--row) 3ch; border-right: var(--rp-frame); }
+
+.rp-flow2-text { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; cursor: text; }
+.rp-flow2-text:hover { color: var(--color-fg-bright, var(--color-fg)); }
+.rp-flow2-card.is-out .rp-flow2-text { text-decoration: line-through var(--color-blood); color: var(--rp-dim); }
+.rp-flow2-card.is-keystone .rp-flow2-text { color: var(--color-amber); }
+.rp-flow2-card { align-items: start; }
+.rp-flow2-slots { display: flex; gap: 0 2ch; padding-left: 3ch; }
+.rp-flow2-slots .rp-flow2-slot { padding-left: 0 !important; }
+.rp-flow2-slot { opacity: .55; }
+.rp-flow2-cell:hover .rp-flow2-slot, .rp-flow2-slot:focus-visible, .rp-flow2-slot.is-drop { opacity: 1; }
+
+/* Touch: the line actions as buttons, under the outline */
+.rp-touchbar { display: none; }
+@media (pointer: coarse), (max-width: 900px) {
+  .rp-touchbar { display: flex; flex-wrap: wrap; gap: 0 2ch; position: sticky; bottom: 0; z-index: 5; padding: 0 1ch; background: var(--color-bar, var(--color-bg-secondary)); border-top: var(--rp-frame); }
+  .rp-touchbar button { min-height: 40px; color: var(--rp-hue); }
+  .rp-menu { left: 0; right: 0; min-width: 0; max-width: 100vw; }
+}

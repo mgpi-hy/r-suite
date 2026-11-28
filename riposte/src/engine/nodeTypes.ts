@@ -143,3 +143,19 @@ export function canonicalNodeType(node: HierarchicalNode): { node_type: NodeType
   }
   return { node_type: null }
 }
+
+const ABBR: Record<string, string> = {
+  value: 'VAL', criterion: 'CRIT', contention: 'C', claim: 'CLM', warrant: 'WAR', evidence: 'CARD', impact: 'IMP',
+  framework: 'FW', definition: 'DEF', observation: 'OBS', plan: 'PLAN', advantage: 'ADV', disadvantage: 'DA',
+  counterplan: 'CP', inherency: 'INH', harms: 'HARM', solvency: 'SOLV', significance: 'SIG', uniqueness: 'UQ',
+  link: 'LINK', 'internal link': 'IL', topicality: 'T', issue: 'ISSUE', rule: 'RULE', application: 'APP',
+  conclusion: 'CONC', precedent: 'CASE', statute: 'STAT', 'standard of review': 'SOR', element: 'ELEM',
+  testimony: 'TEST', exhibit: 'EXH', 'theory of case': 'THEORY', 'cause of action': 'COA', verdict: 'VERD',
+}
+
+/** Flow shorthand for a node's type: CLM, WAR, CARD, DA, UQ… */
+export function typeAbbr(node: Pick<HierarchicalNode, 'node_type' | 'metadata'>, domain: string): string {
+  if (!node.node_type) return ''
+  const label = typeLabel(node, domain).toLowerCase()
+  return ABBR[label] ?? label.slice(0, 4).toUpperCase()
+}

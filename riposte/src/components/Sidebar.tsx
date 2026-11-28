@@ -63,7 +63,12 @@ export function Sidebar({ cases, currentCaseId, defaultDomain, onSelectCase, onN
           <textarea rows={3} aria-label="Paste an existing case (optional)" placeholder="optional: paste the case from a doc"
             value={pasted.text}
             onChange={e => setPasted({ text: e.target.value, html: '' })}
-            onPaste={e => { e.preventDefault(); setPasted({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') }) }} />
+            onPaste={e => {
+              e.preventDefault()
+              const html = e.clipboardData.getData('text/html')
+              const text = e.clipboardData.getData('text/plain') || new DOMParser().parseFromString(html, 'text/html').body.innerText || ''
+              setPasted({ text, html })
+            }} />
           <button type="submit" className="rp-btn" disabled={!title.trim()}>create</button>
         </form>
       )}

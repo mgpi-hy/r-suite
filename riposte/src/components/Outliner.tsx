@@ -6,7 +6,7 @@ import {
   MAX_DEPTH, createEmptyNode, findNode, indent, pathTo, insertAfter, insertAfterMany, locate, moveAmongSiblings,
   outdent, prependChild, appendChild, removeNode, updateNode, visibleRows, type VisibleRow,
 } from '../engine/tree'
-import { getSlashCommands, type SlashCommand } from '../engine/domains'
+import { childTypeFor, getSlashCommands, type SlashCommand } from '../engine/domains'
 import { importOutline } from '../engine/importOutline'
 import { domainTypeOf, typeColor, typeLabel, withDomainType } from '../engine/nodeTypes'
 
@@ -24,6 +24,8 @@ interface OutlinerProps {
   /** Find bar (Ctrl+F): open state is owned by the app. */
   findOpen?: boolean
   onCloseFind?: () => void
+  /** Phones: show the selected line's details. */
+  onShowDetail?: () => void
 }
 
 type FocusRequest = { id: string; caret: 'end' | 'start' } | null
@@ -42,7 +44,7 @@ function matchCommands(commands: SlashCommand[], text: string): SlashCommand[] {
 
 export function Outliner({
   nodes, speeches, domain, summary, selectedId, isWhatIfActive, removedNodeIds,
-  onSelect, onCommit, onToggleRemove, findOpen = false, onCloseFind,
+  onSelect, onCommit, onToggleRemove, findOpen = false, onCloseFind, onShowDetail,
 }: OutlinerProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const [focusReq, setFocusReq] = useState<FocusRequest>(null)
@@ -166,7 +168,7 @@ export function Outliner({
 
     if (e.key === 'Escape') { e.preventDefault(); e.currentTarget.blur(); return }
 
-    if (e.altKey && e.code === 'KeyR' && isWhatIfActive) { e.preventDefault(); onToggleRemove(id); return }
+    if (e.altKey && e.code === 'KeyR') { e.preventDefault(); onToggleRemove(id); return }
 
     if ((e.altKey || (mod && e.shiftKey)) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
@@ -190,12 +192,13 @@ export function Outliner({
     if (e.key === 'Enter') {
       e.preventDefault()
       // An empty line is already the new line; another one would just be
-      // tidied away on blur.
+      // tidied away on blur. A half-typed /command with no match stays put.
       if (!row.node.label.trim() && !row.node.children.length) return
+      if (row.node.label.startsWith('/') && !row.node.label.includes(' ')) return
       const isOpenParent = row.node.children.length > 0 && !collapsed.has(id)
       const canNest = row.depth < MAX_DEPTH
       if ((e.shiftKey || isOpenParent) && canNest) {
-        const child = createEmptyNode()
+        const child = withDomainType(createEmptyNode(), childTypeFor(domainTypeOf(row.node, domain)?.id))
         onCommit(e.shiftKey ? appendChild(nodes, id, child) : prependChild(nodes, id, child))
         toggleCollapse(id, false)
         focus(child.id)
@@ -377,7 +380,35 @@ export function Outliner({
         )
       })}
     </div>
+    {selectedId && findNode(nodes, selectedId) && (
+      <TouchBar
+        onLine={() => { const r = rows.find(x => x.node.id === selectedId); if (!r) return; const sib = withDomainType(createEmptyNode(), domainTypeOf(r.node, domain)?.id ?? null); onCommit(insertAfter(nodes, selectedId, sib)); focus(sib.id) }}
+        onSupport={() => { const r = rows.find(x => x.node.id === selectedId); if (!r || r.depth >= MAX_DEPTH) return; const child = withDomainType(createEmptyNode(), childTypeFor(domainTypeOf(r.node, domain)?.id)); onCommit(appendChild(nodes, selectedId, child)); toggleCollapse(selectedId, false); focus(child.id) }}
+        onNest={() => { const next = indent(nodes, selectedId); if (next) onCommit(next); focus(selectedId) }}
+        onUnnest={() => { const next = outdent(nodes, selectedId); if (next) onCommit(next); focus(selectedId) }}
+        onType={() => { const n = findNode(nodes, selectedId); if (!n) return; onCommit(updateNode(nodes, selectedId, { label: `/${n.label}` })); setSlash({ id: selectedId, index: 0 }); focus(selectedId, 'start') }}
+        onDetail={onShowDetail}
+        onDelete={() => { const i = rows.findIndex(x => x.node.id === selectedId); onCommit(removeNode(nodes, selectedId)); const near = rows[i - 1] ?? rows[i + 1]; if (near) focus(near.node.id) }}
+      />
+    )}
     </>
+  )
+}
+
+/** Phones and tablets have no Tab or Shift+Enter: the same moves as buttons. */
+function TouchBar(p: { onLine: () => void; onSupport: () => void; onNest: () => void; onUnnest: () => void; onType: () => void; onDetail?: () => void; onDelete: () => void }) {
+  // Buttons keep focus where it was (the line being edited).
+  const keep = (e: React.MouseEvent) => e.preventDefault()
+  return (
+    <div className="rp-touchbar" role="toolbar" aria-label="Line actions">
+      <button type="button" onMouseDown={keep} onClick={p.onLine}>+ line</button>
+      <button type="button" onMouseDown={keep} onClick={p.onSupport}>+ support</button>
+      <button type="button" onMouseDown={keep} onClick={p.onNest}>nest →</button>
+      <button type="button" onMouseDown={keep} onClick={p.onUnnest}>← out</button>
+      <button type="button" onMouseDown={keep} onClick={p.onType}>/ type</button>
+      {p.onDetail && <button type="button" onMouseDown={keep} onClick={p.onDetail}>details</button>}
+      <button type="button" onMouseDown={keep} onClick={p.onDelete} className="rp-out">del</button>
+    </div>
   )
 }
 

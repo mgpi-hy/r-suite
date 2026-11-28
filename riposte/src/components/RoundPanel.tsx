@@ -5,6 +5,7 @@ import type { Summary } from '../engine/summary'
 import { STANDING_CLASS, STANDING_GLYPH, STANDING_HELP } from '../engine/summary'
 import { createEmptyNode, flattenTree, mapNode, removeNode } from '../engine/tree'
 import { caseSpeechName, nextSpeech, type Side } from '../engine/rounds'
+import { isArgumentLine } from '../engine/domains'
 
 interface RoundPanelProps {
   speeches: SpeechEntry[]
@@ -53,7 +54,7 @@ export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, sel
       </p>
 
       <div className="rp-row-buttons">
-        {next && <button type="button" className="rp-btn" onClick={() => addSpeech(next[0], next[1])}>[+ {next[0]}]</button>}
+        {next && <button type="button" className="rp-btn" onClick={() => addSpeech(next[0], next[1])}>+ {next[0]}</button>}
         <form className="rp-inline-form" onSubmit={e => {
           e.preventDefault()
           if (!custom.trim()) return
@@ -66,7 +67,7 @@ export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, sel
 
       {speeches.length > 0 && (
         <div className="rp-through" role="group" aria-label="Evaluate the round through">
-          <span className="rp-dim">through</span>
+          <span className="rp-dim">show the round through</span>
           {speeches.map((s, i) => (
             <button key={s.id} type="button" aria-pressed={through === i} onClick={() => onSetThrough(through === i ? null : i)}>{s.speech}</button>
           ))}
@@ -153,7 +154,7 @@ export function RoundPanel({ speeches, caseNodes, caseSide, domain, summary, sel
       })}
 
       {speeches.length > 0 && (
-        <Unanswered sources={sources} caseSide={caseSide} answered={answered} onSelect={onSelect} />
+        <Unanswered sources={sources} caseSide={caseSide} domain={domain} answered={answered} onSelect={onSelect} />
       )}
     </div>
   )
@@ -176,13 +177,15 @@ function QuickAdd({ speech, defaultTarget, onAdd }: { speech: SpeechEntry; defau
   )
 }
 
-function Unanswered({ sources, caseSide, answered, onSelect }: {
+function Unanswered({ sources, caseSide, domain, answered, onSelect }: {
   sources: { id: string; label: string; side: string; rows: { node: HierarchicalNode; depth: number }[] }[]
   caseSide: string
+  domain: string
   answered: Set<string>
   onSelect: (id: string) => void
 }) {
-  const open = (side: string) => sources.filter(s => s.side === side).flatMap(s => s.rows.map(r => r.node)).filter(n => !answered.has(n.id) && n.label.trim())
+  const open = (side: string) => sources.filter(s => s.side === side).flatMap(s => s.rows.map(r => r.node))
+    .filter(n => !answered.has(n.id) && n.label.trim() && isArgumentLine(domain, n.metadata.domain_type, n.children.length > 0))
   const mine = open(caseSide)
   const theirs = open(caseSide === 'aff' ? 'neg' : 'aff')
   const list = (nodes: HierarchicalNode[]) => (
@@ -194,11 +197,11 @@ function Unanswered({ sources, caseSide, answered, onSelect }: {
   return (
     <div className="rp-unanswered">
       <details open={theirs.length > 0}>
-        <summary><span>theirs you haven't answered</span><span className={theirs.length ? 'rp-warn' : 'rp-dim'}>{theirs.length}</span></summary>
+        <summary><span>their arguments you haven't answered</span><span className={theirs.length ? 'rp-warn' : 'rp-dim'}>{theirs.length}</span></summary>
         {theirs.length ? list(theirs) : <p className="rp-dim">none</p>}
       </details>
       <details>
-        <summary><span>yours they dropped</span><span className={mine.length ? 'rp-in' : 'rp-dim'}>{mine.length}</span></summary>
+        <summary><span>yours they didn't answer: extend these</span><span className={mine.length ? 'rp-in' : 'rp-dim'}>{mine.length}</span></summary>
         {mine.length ? list(mine) : <p className="rp-dim">none</p>}
       </details>
     </div>

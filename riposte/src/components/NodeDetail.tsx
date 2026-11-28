@@ -30,11 +30,11 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
         <div className="rp-section-head"><span>quick start</span></div>
         <ol className="rp-list">
           <li>Each line of the outline is one argument. A line nested under another supports it.</li>
-          <li><kbd>Enter</kbd> adds a line, <kbd>Tab</kbd> nests it, <kbd>/</kbd> at the start picks its type (value, contention, warrant, card…).</li>
-          <li>The verdict line names the keystone: the argument the most of your case rests on.</li>
+          <li><kbd>Enter</kbd> adds a line, <kbd>Shift+Enter</kbd> a supporting line, <kbd>Tab</kbd> nests, <kbd>/</kbd> at the start picks a type (<kbd>/claim</kbd>, <kbd>/warrant</kbd>, <kbd>/card</kbd>…). Or paste a case from a doc.</li>
+          <li>The verdict line names the keystone: the argument whose loss takes the most of your case down with it.</li>
           <li><kbd>what-if</kbd> lets you cut arguments and watch what falls with them.</li>
-          <li>In <kbd>round</kbd>, enter the other side's speeches and what each argument answers. Answered arguments go out.</li>
-          <li><kbd>logic</kbd> checks formalized arguments for contradictions with Z3.</li>
+          <li>In <kbd>flow</kbd> (Ctrl+2), add each speech and type answers beside what they answer. Answered lines show <kbd>x</kbd>; lines with nothing left under them fall.</li>
+          <li><kbd>logic</kbd> checks whether your own arguments contradict each other.</li>
         </ol>
         <p className="rp-hint">Select an argument to edit its text, type, card, source and links. <kbd>?</kbd> lists every key; <kbd>:</kbd> opens the command line.</p>
       </div>
@@ -74,7 +74,7 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
       </div>
 
       <label className="rp-field">
-        <span>text</span>
+        <span>tag / text</span>
         <input value={node.label} onChange={e => onUpdate({ label: e.target.value }, `label:${node.id}`)} placeholder="The argument, in a line" />
       </label>
 
@@ -82,34 +82,34 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
         <span>type</span>
         <select value={current?.id ?? ''} onChange={e => onSetType(e.target.value || null)}>
           <option value="">(untyped)</option>
-          {types.map(t => <option key={t.id} value={t.id}>{t.label} ({t.role})</option>)}
+          {types.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
       </label>
       {current?.description && <p className="rp-hint">{current.description}</p>}
 
       <label className="rp-field">
-        <span>body</span>
+        <span>card text / body</span>
         <textarea rows={4} value={node.body ?? ''} onChange={e => onUpdate({ body: e.target.value || null }, `body:${node.id}`)} placeholder="Card text, reasoning, quotation…" />
       </label>
 
       <label className="rp-field">
-        <span>source</span>
+        <span>cite / source</span>
         <input value={node.source ?? ''} onChange={e => onUpdate({ source: e.target.value || null }, `source:${node.id}`)} placeholder="Author year, citation" />
       </label>
 
       <fieldset className="rp-fieldset">
-        <legend>link to parent</legend>
+        <legend>how well it supports the line above</legend>
         <label className="rp-range">
-          <span>confidence {node.relation_confidence.toFixed(1)}</span>
+          <span>reasoning {node.relation_confidence.toFixed(1)}</span>
           <input type="range" min={0} max={1} step={0.1} value={node.relation_confidence}
             onChange={e => onUpdate({ relation_confidence: Number(e.target.value) }, `conf:${node.id}`)} />
         </label>
         <label className="rp-range">
-          <span>authority {node.relation_authority.toFixed(1)}</span>
+          <span>source quality {node.relation_authority.toFixed(1)}</span>
           <input type="range" min={0} max={1} step={0.1} value={node.relation_authority}
             onChange={e => onUpdate({ relation_authority: Number(e.target.value) }, `auth:${node.id}`)} />
         </label>
-        <div className="rp-meter" title="Effective strength = confidence × authority (the engine's measure)">
+        <div className="rp-meter" title="strength = reasoning × source quality; under the paradigm's threshold it shows as a weak link">
           <span>strength {strength.toFixed(2)}</span>
           <span className="rp-bar"><span style={{ width: `${strength * 100}%`, background: strength >= 0.7 ? 'var(--color-cyan)' : strength >= 0.4 ? 'var(--color-amber)' : 'var(--color-blood)' }} /></span>
         </div>
@@ -161,7 +161,7 @@ export function NodeDetail({ node, caseNodes, speeches, domain, flags, onUpdate,
       </fieldset>
 
       <label className="rp-field">
-        <span>scheme</span>
+        <span>argument pattern (optional)</span>
         <select value={node.metadata.scheme ?? ''} onChange={e => setMeta({ scheme: e.target.value })}>
           <option value="">(none)</option>
           {schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}

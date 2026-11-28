@@ -1,4 +1,5 @@
-import type { Case, HierarchicalNode, NodeStatus } from './types'
+import type { Case, HierarchicalNode } from './types'
+import type { Standing } from './summary'
 import type { AnalysisReceipt } from './receipt'
 import { typeLabel } from './nodeTypes'
 import { getDomain } from './domains'
@@ -17,33 +18,47 @@ export function download(content: string | Blob, filename: string, mimeType = 'a
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const STATUS_MARK: Record<NodeStatus, string> = { In: '+', Out: 'x', Undecided: '?' }
+const MARK: Record<Standing, string> = { standing: '+', answered: 'x', contested: '?', fallen: '-', cut: ' ' }
 
-function nodesToMarkdown(nodes: HierarchicalNode[], domain: string, labeling: Record<string, NodeStatus>, depth = 0): string {
+function lineFor(node: HierarchicalNode, domain: string, labelOfId: (id: string) => string): string {
+  const label = node.label.trim() || '(untitled)'
+  const type = node.node_type ? typeLabel(node, domain) : ''
+  // "Contention 1: …" already says what it is.
+  const prefix = type && !label.toLowerCase().startsWith(type.toLowerCase()) ? `**${type}:** ` : ''
+  const answers = node.metadata.attacks ? ` _(answers: ${labelOfId(node.metadata.attacks)})_` : ''
+  return `${prefix}${label}${answers}`
+}
+
+function nodesToMarkdown(nodes: HierarchicalNode[], domain: string, state: Map<string, Standing | null>, labelOfId: (id: string) => string, depth = 0): string {
   const indent = '  '.repeat(depth)
   let out = ''
   for (const node of nodes) {
-    const st = labeling[node.id]
-    const mark = st ? `\`${STATUS_MARK[st]}\` ` : ''
-    out += `${indent}- ${mark}**${typeLabel(node, domain)}:** ${node.label || '(untitled)'}\n`
+    const st = state.get(node.id)
+    const mark = st ? `\`${MARK[st]}\` ` : ''
+    out += `${indent}- ${mark}${lineFor(node, domain, labelOfId)}\n`
+    if (node.source) out += `${indent}  _${node.source}_\n`
     if (node.body) for (const line of node.body.split('\n')) out += `${indent}  > ${line}\n`
-    if (node.source) out += `${indent}  _Source: ${node.source}_\n`
-    out += nodesToMarkdown(node.children, domain, labeling, depth + 1)
+    out += nodesToMarkdown(node.children, domain, state, labelOfId, depth + 1)
   }
   return out
 }
 
-export function caseToMarkdown(c: Case, labeling: Record<string, NodeStatus> = {}, receipt?: AnalysisReceipt | null): string {
+export function caseToMarkdown(c: Case, state: Map<string, Standing | null> = new Map()): string {
   const domain = getDomain(c.meta.domain)
-  let md = `# ${c.meta.title}\n\n${domain.name} · ${c.meta.side}${c.meta.paradigm ? ` · ${c.meta.paradigm}` : ''}\n\n`
-  if (Object.keys(labeling).length) md += 'Status marks: `+` in, `x` out, `?` undecided.\n\n'
-  md += nodesToMarkdown(c.nodes, c.meta.domain, labeling)
+  const all = [...c.nodes, ...(c.speeches ?? []).flatMap(s => s.nodes)]
+  const labelOfId = (id: string) => {
+    const find = (list: HierarchicalNode[]): HierarchicalNode | null => {
+      for (const n of list) { if (n.id === id) return n; const f = find(n.children); if (f) return f }
+      return null
+    }
+    return find(all)?.label.trim() || '(untitled)'
+  }
+  let md = `# ${c.meta.title}\n\n${domain.name} · ${c.meta.side}\n\n`
+  if (state.size) md += 'Marks: `+` standing, `x` answered, `?` contested, `-` fallen.\n\n'
+  md += nodesToMarkdown(c.nodes, c.meta.domain, state, labelOfId)
   for (const s of c.speeches ?? []) {
     md += `\n## ${s.speech} (${s.side})\n\n`
-    md += nodesToMarkdown(s.nodes, c.meta.domain, labeling) || '_No arguments recorded._\n'
-  }
-  if (receipt) {
-    md += `\n---\n\nAnalysis receipt: case \`${receipt.case.digest}\`, result \`${receipt.result_digest}\`, ${receipt.paradigm}, issued ${receipt.issued_at}.\n`
+    md += nodesToMarkdown(s.nodes, c.meta.domain, state, labelOfId) || '_No arguments recorded._\n'
   }
   return md
 }

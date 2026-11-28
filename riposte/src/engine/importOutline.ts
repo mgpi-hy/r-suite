@@ -137,15 +137,30 @@ function typeFromLabel(text: string, domain: string): string | null {
  * Build nodes from lines. Cards fold into tags: a cite after a short line
  * becomes its source; a long paragraph after it becomes its body.
  */
+function evidenceType(domain: string): string | null {
+  const types = getDomain(domain).nodeTypes
+  return (types.find(t => t.label === 'Evidence') ?? types.find(t => t.role === 'Evidentiary'))?.id ?? null
+}
+
 function build(lines: Line[], domain: string): HierarchicalNode[] {
   const roots: HierarchicalNode[] = []
   const stack: { depth: number; node: HierarchicalNode }[] = []
+  const ev = evidenceType(domain)
   let last: HierarchicalNode | null = null
+  let lastDepth = -1
   for (const line of lines) {
     const t = line.text.trim()
     if (!t) continue
-    if (last && !last.source && isCite(t) && last.label.length < 200) { last.source = t; continue }
-    if (last && t.length > 160 && last.label.length <= 160 && (last.source || !last.body) && line.depth >= (stack.at(-1)?.depth ?? 0)) {
+    const labelled = !!typeFromLabel(t, domain)
+    // A cite right after a tag: the tag is a card.
+    if (last && !last.source && !labelled && isCite(t) && last.label.length < 200) {
+      last.source = t
+      if (!last.node_type && ev) Object.assign(last, withDomainType(last, ev))
+      continue
+    }
+    // Card text: prose right after a cited tag, or a long paragraph under a short tag.
+    const prose = t.length > 160 || (last?.source && t.length > 40 && !labelled)
+    if (last && prose && !labelled && last.label.length <= 160 && line.depth >= lastDepth - 0) {
       last.body = last.body ? `${last.body}\n${t}` : t
       continue
     }
@@ -156,8 +171,19 @@ function build(lines: Line[], domain: string): HierarchicalNode[] {
     else roots.push(node)
     stack.push({ depth: line.depth, node })
     last = node
+    lastDepth = line.depth
   }
-  return roots
+  return domain === 'policy' ? nestUnderPlan(roots) : roots
+}
+
+/** Policy: advantages written beside the plan belong under it. */
+function nestUnderPlan(roots: HierarchicalNode[]): HierarchicalNode[] {
+  const plan = roots.find(r => r.metadata.domain_type === 'cx_plan')
+  if (!plan) return roots
+  const advantages = roots.filter(r => r.metadata.domain_type === 'cx_advantage')
+  if (!advantages.length) return roots
+  plan.children.push(...advantages)
+  return roots.filter(r => !advantages.includes(r))
 }
 
 export function looksStructured(text: string): boolean {

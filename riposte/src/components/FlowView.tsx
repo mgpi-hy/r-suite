@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import type { HierarchicalNode, SpeechEntry } from '../engine/types'
 import type { Summary } from '../engine/summary'
 import { createEmptyNode, flattenTree, mapNode, removeNode } from '../engine/tree'
-import { typeLabel } from '../engine/nodeTypes'
+import { typeAbbr, typeLabel } from '../engine/nodeTypes'
 import { caseColumnIndex, caseSpeechName, nextSpeech } from '../engine/rounds'
+import { isArgumentLine } from '../engine/domains'
 import { STANDING_CLASS, STANDING_GLYPH, STANDING_HELP } from '../engine/summary'
 
 interface FlowViewProps {
@@ -36,7 +37,8 @@ export function FlowView({
   nodes, speeches, domain, caseSide, summary, selectedId, isWhatIfActive, removedNodeIds,
   onSelect, onToggleRemove, onCommit, onUpdateSpeeches,
 }: FlowViewProps) {
-  const [answering, setAnswering] = useState<{ row: number; col: string } | null>(null)
+  const [answering, setAnswering] = useState<{ row: number; col: string; mode: 'answer' | 'extend' } | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
 
   const columns: Column[] = useMemo(() => {
     const caseCol: Column = { key: 'case', title: `${caseSpeechName(domain, caseSide)} · your case`, side: caseSide, speechId: null, items: flattenTree(nodes) }
@@ -52,7 +54,7 @@ export function FlowView({
     const rowOf = new Map<string, number>()
     for (const col of columns) {
       for (const item of col.items) {
-        const target = item.node.metadata.attacks
+        const target = item.node.metadata.attacks ?? item.node.metadata.extends
         let r = target !== undefined ? rowOf.get(target) : undefined
         if (r === undefined) { r = out.length; out.push({ cells: new Map() }) }
         const cell = out[r].cells.get(col.key) ?? []
@@ -74,6 +76,26 @@ export function FlowView({
     return null
   }
 
+  /** Your own earlier argument on this row that this speech could extend. */
+  function extendTarget(row: Row, colIndex: number): HierarchicalNode | null {
+    const side = columns[colIndex].side
+    for (let i = colIndex - 1; i >= 0; i--) {
+      const cell = row.cells.get(columns[i].key)
+      if (cell?.length && columns[i].side === side) return cell[cell.length - 1].node
+    }
+    return null
+  }
+
+  /** The next row below r with an empty, answerable cell in this column. */
+  function nextSlot(r: number, colKey: string, mode: 'answer' | 'extend'): number | null {
+    const c = columns.findIndex(x => x.key === colKey)
+    for (let i = r + 1; i < rows.length; i++) {
+      if (rows[i].cells.get(colKey)?.length) continue
+      if ((mode === 'answer' ? answerTarget(rows[i], c) : extendTarget(rows[i], c))) return i
+    }
+    return null
+  }
+
   /**
    * Empty cell where this speech should have answered the other side and
    * didn't. Only for finished speeches (a later one exists); while a speech
@@ -85,12 +107,16 @@ export function FlowView({
     let last = -1
     for (let i = colIndex - 1; i >= 0; i--) if (row.cells.get(columns[i].key)?.length) { last = i; break }
     if (last < 0 || columns[last].side === columns[colIndex].side) return false
+    const lastCell = row.cells.get(columns[last].key) ?? []
+    const n = lastCell[lastCell.length - 1]?.node
+    if (n && !isArgumentLine(domain, n.metadata.domain_type, n.children.length > 0)) return false
     for (let i = last + 1; i < colIndex; i++) if (columns[i].side === columns[colIndex].side) return false
     return true
   }
 
-  function addTo(col: Column, label: string, attacks?: string) {
-    const n = createEmptyNode({ label, metadata: attacks ? { attacks, attack_type: 'Rebuttal' } : {} })
+  function addTo(col: Column, label: string, attacks?: string, extendsId?: string) {
+    const metadata: Record<string, string> = attacks ? { attacks, attack_type: 'Rebuttal' } : extendsId ? { extends: extendsId } : {}
+    const n = createEmptyNode({ label, metadata })
     if (col.speechId) onUpdateSpeeches(all => all.map(s => (s.id === col.speechId ? { ...s, nodes: [...s.nodes, n] } : s)))
     else onCommit([...nodes, n])
     return n.id
@@ -129,7 +155,8 @@ export function FlowView({
           {columns.map((col, c) => {
             const cell = row.cells.get(col.key) ?? []
             const target = !cell.length && col.speechId ? answerTarget(row, c) : null
-            const open = answering?.row === r && answering.col === col.key
+            const extend = !cell.length && col.speechId ? extendTarget(row, c) : null
+            const open = answering?.row === r && answering.col === col.key ? answering : null
             return (
               <div key={col.key} className="rp-flow2-cell">
                 {cell.map(({ node, depth }) => {
@@ -138,23 +165,35 @@ export function FlowView({
                   return (
                     <div key={node.id} className={cls} style={col.speechId ? undefined : { paddingLeft: `${Math.min(depth, 5)}ch` }}>
                       <span className={`rp-glyph ${f?.state ? STANDING_CLASS[f.state] : 'rp-dim'}`} title={f?.state ? STANDING_HELP[f.state] : ''}>{f?.state ? STANDING_GLYPH[f.state] : ' '}</span>
-                      <input
-                        value={node.label}
-                        aria-label={`${col.title} argument`}
-                        placeholder="(empty)"
-                        title={node.label}
-                        onFocus={() => onSelect(node.id)}
-                        onChange={e => editLabel(col, node.id, e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === 'Backspace' && !node.label) { e.preventDefault(); remove(col, node) }
-                          if (e.key === 'Enter' && e.altKey) {
-                            e.preventDefault()
-                            const nextCol = columns.findIndex((x, i) => i > c && x.side !== col.side && !!x.speechId)
-                            if (nextCol >= 0) setAnswering({ row: r, col: columns[nextCol].key })
-                          }
-                        }}
-                      />
-                      {!col.speechId && node.node_type && <span className="rp-flow2-type">{typeLabel(node, domain)}</span>}
+                      {editing === node.id ? (
+                        <input
+                          value={node.label}
+                          autoFocus
+                          aria-label={`${col.title} argument`}
+                          placeholder="(empty)"
+                          onChange={e => editLabel(col, node.id, e.target.value)}
+                          onBlur={() => setEditing(null)}
+                          onKeyDown={e => {
+                            if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); setEditing(null) }
+                            if (e.key === 'Backspace' && !node.label) { e.preventDefault(); remove(col, node); setEditing(null) }
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className="rp-flow2-text" tabIndex={0} role="button"
+                          title={`${node.label}\nclick or Enter to edit · Alt+Enter to answer in the next speech`}
+                          onFocus={() => onSelect(node.id)}
+                          onClick={() => { onSelect(node.id); setEditing(node.id) }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && e.altKey) {
+                              e.preventDefault()
+                              const nextCol = columns.findIndex((x, i) => i > c && x.side !== col.side && !!x.speechId)
+                              if (nextCol >= 0) setAnswering({ row: r, col: columns[nextCol].key, mode: 'answer' })
+                            } else if (e.key === 'Enter') { e.preventDefault(); setEditing(node.id) }
+                          }}
+                        >{node.label || <span className="rp-faint">(empty)</span>}{node.metadata.extends && <span className="rp-faint"> (ext.)</span>}</span>
+                      )}
+                      {node.node_type && <span className="rp-flow2-type" title={typeLabel(node, domain)}>{typeAbbr(node, domain)}</span>}
                       {node.metadata.attacks && node.metadata.attack_type && node.metadata.attack_type !== 'Rebuttal' && <span className="rp-flow2-type rp-out">{node.metadata.attack_type.toLowerCase()}</span>}
                       {f?.keystone && <span className="rp-key">key</span>}
                       {isWhatIfActive && (
@@ -163,22 +202,43 @@ export function FlowView({
                     </div>
                   )
                 })}
-                {open && target ? (
+                {open && (open.mode === 'answer' ? target : extend) ? (
                   <form className="rp-flow2-answer" onSubmit={e => {
                     e.preventDefault()
                     const input = e.currentTarget.elements.namedItem('answer') as HTMLInputElement
-                    if (input.value.trim()) onSelect(addTo(col, input.value.trim(), target.id))
-                    setAnswering(null)
+                    const to = (open.mode === 'answer' ? target : extend)!
+                    if (input.value.trim()) {
+                      onSelect(open.mode === 'answer' ? addTo(col, input.value.trim(), to.id) : addTo(col, input.value.trim(), undefined, to.id))
+                      // Keep flowing: straight to the next row this speech can answer.
+                      const nr = nextSlot(r, col.key, open.mode)
+                      setAnswering(nr === null ? null : { row: nr, col: col.key, mode: open.mode })
+                    } else setAnswering(null)
                   }}>
-                    <input name="answer" autoFocus placeholder={`answer "${target.label.slice(0, 30)}"…`} aria-label="Answer"
-                      onKeyDown={e => { if (e.key === 'Escape') setAnswering(null) }}
-                      onBlur={e => { if (!e.currentTarget.value.trim()) setAnswering(null) }} />
+                    <input name="answer" autoFocus aria-label={open.mode === 'answer' ? 'Answer' : 'Extend'}
+                      placeholder={open.mode === 'answer' ? `answer "${(target?.label ?? '').slice(0, 28)}"…` : `extend "${(extend?.label ?? '').slice(0, 28)}"…`}
+                      onKeyDown={e => {
+                        if (e.key === 'Escape') setAnswering(null)
+                        if (e.key === 'Tab' && !e.shiftKey) {
+                          // Skip this row: next answerable row.
+                          e.preventDefault()
+                          const nr = nextSlot(r, col.key, open.mode)
+                          setAnswering(nr === null ? null : { row: nr, col: col.key, mode: open.mode })
+                        }
+                      }}
+                      onBlur={e => { if (!e.currentTarget.value.trim()) setAnswering(a => (a?.row === r && a.col === col.key ? null : a)) }} />
                   </form>
-                ) : target ? (
-                  <button type="button" className={`rp-flow2-slot ${isDrop(row, c) ? 'is-drop' : ''}`} onClick={() => setAnswering({ row: r, col: col.key })}
-                    title={`Answer "${target.label}" in ${col.title}`}>
-                    {isDrop(row, c) ? 'dropped' : '+'}
-                  </button>
+                ) : (target || extend) ? (
+                  <span className="rp-flow2-slots">
+                    {target && (
+                      <button type="button" className={`rp-flow2-slot ${isDrop(row, c) ? 'is-drop' : ''}`} onClick={() => setAnswering({ row: r, col: col.key, mode: 'answer' })}
+                        title={`Answer "${target.label}" in ${col.title}`}>
+                        {isDrop(row, c) ? 'dropped' : '+ answer'}
+                      </button>
+                    )}
+                    {extend && (
+                      <button type="button" className="rp-flow2-slot" onClick={() => setAnswering({ row: r, col: col.key, mode: 'extend' })} title={`Extend "${extend.label}" in ${col.title}`}>ext</button>
+                    )}
+                  </span>
                 ) : null}
               </div>
             )

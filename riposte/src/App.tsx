@@ -30,6 +30,14 @@ import { issueReceipt } from './engine/receipt'
 import { activeConflicts } from './logic/wmt'
 import type { Case, CaseLogic, CaseMetadata, HierarchicalNode, ParadigmPreset, SpeechEntry } from './engine/types'
 
+/** Names a debater would use, per format where the engine shares an id. */
+const PARADIGM_NAMES: Record<string, string> = {
+  'ld:ld_policymaker': 'Util (policymaker)', 'ld:ld_stock_issues': 'Traditional (value and criterion)',
+  'policy:ld_policymaker': 'Policymaker', 'policy:policy_stock_issues': 'Stock issues',
+  pf_lay: 'Lay judge', pf_flow: 'Flow judge', tabula_rasa: 'Tabula rasa',
+}
+const DEFAULT_PARADIGM: Record<string, string> = { ld: 'ld_stock_issues', policy: 'ld_policymaker', pf: 'pf_flow' }
+
 type ActiveView = 'outline' | 'flow' | 'graph'
 type RightPanel = 'detail' | 'analysis' | 'round' | 'logic' | 'blocks'
 const VIEWS: ActiveView[] = ['outline', 'flow', 'graph']
@@ -83,7 +91,11 @@ function App() {
   const [findOpen, setFindOpen] = useState(false)
   useEffect(() => { writePrefs({ view: activeView, panel: rightPanel }) }, [activeView, rightPanel])
   const [sidebarOpen, setSidebarOpen] = useState(() => {
-    try { return localStorage.getItem('riposte-sidebar') !== 'closed' } catch { return true }
+    try {
+      const saved = localStorage.getItem('riposte-sidebar')
+      // On a phone the case list starts folded; the outline needs the room.
+      return saved ? saved !== 'closed' : window.innerWidth >= 900
+    } catch { return true }
   })
   const [customParadigms, setCustomParadigms] = useState<ParadigmPreset[]>([])
   const [whatIf, setWhatIf] = useState(false)
@@ -105,12 +117,14 @@ function App() {
 
   const domain = currentCase?.meta.domain ?? 'ld'
   const paradigms = useMemo(
-    () => (engineState === 'ready' ? [...getParadigmsForDomain(domain), ...customParadigms] : []),
+    () => (engineState === 'ready'
+      ? [...getParadigmsForDomain(domain).map(p => ({ ...p, name: PARADIGM_NAMES[`${domain}:${p.id}`] ?? PARADIGM_NAMES[p.id] ?? p.name })), ...customParadigms]
+      : []),
     [engineState, domain, customParadigms],
   )
   const paradigm = currentCase?.meta.paradigm && paradigms.some(p => p.id === currentCase.meta.paradigm)
     ? currentCase.meta.paradigm
-    : paradigms[0]?.id ?? 'tabula_rasa'
+    : paradigms.find(p => p.id === DEFAULT_PARADIGM[domain])?.id ?? paradigms[0]?.id ?? 'tabula_rasa'
   const activeRemoved = whatIf ? removed : EMPTY_SET
   const speeches = useMemo(() => currentCase?.speeches ?? [], [currentCase?.speeches])
   // Stored by id so deleting or undoing a speech can't shift it; a missing id means "all".
@@ -253,6 +267,9 @@ function App() {
     const meta = await saveCase(c)
     setCaseList(list => [meta, ...list])
     openCase(c)
+    setActiveView('outline')
+    // Straight into the first line, ready to type.
+    setTimeout(() => document.querySelector<HTMLInputElement>('.rp-outline .rp-label')?.focus(), 80)
   }, [openCase])
 
   const handleDeleteCase = useCallback(async (id: string) => {
@@ -298,7 +315,8 @@ function App() {
   const exportAll = useCallback(async () => {
     if (caseRef.current) await saveCase(caseRef.current)
     const cases = (await Promise.all(caseList.map(m => loadCase(m.id)))).filter((c): c is Case => !!c)
-    const stamp = new Date().toISOString().slice(0, 10)
+    const d = new Date()
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     download(JSON.stringify({ kind: 'riposte.backup', version: 1, exported_at: new Date().toISOString(), cases }, null, 2), `riposte-backup-${stamp}.json`, 'application/json')
     return `Saved ${cases.length} case${cases.length === 1 ? '' : 's'} to riposte-backup-${stamp}.json`
   }, [caseList])
@@ -373,10 +391,14 @@ function App() {
       download(JSON.stringify(receipt, null, 2), `${name}.receipt.json`, 'application/json')
       return `Receipt ${receipt.case.digest.slice(0, 19)}…`
     }
-    if (format === 'md') { download(caseToMarkdown(c, analysis.baseline?.labeling, receipt), `${name}.md`, 'text/markdown'); return `Saved ${name}.md` }
+    if (format === 'md') {
+      const state = new Map([...summary.flags].map(([id, f]) => [id, f.state]))
+      download(caseToMarkdown(c, state), `${name}.md`, 'text/markdown')
+      return `Saved ${name}.md`
+    }
     download(caseToJson(c, receipt), `${name}.json`, 'application/json')
     return `Saved ${name}.json (with receipt)`
-  }, [makeReceipt, analysis.baseline])
+  }, [makeReceipt, summary.flags])
 
   // ---- Keyboard ----
   useEffect(() => {
@@ -507,7 +529,7 @@ function App() {
         return null
       case 'backup':
         void exportAll().then(flash)
-        return null
+        return 'Saving a backup of every case…'
       case 'export': {
         if (arg === 'all') { void exportAll().then(flash); return null }
         const f = (arg || 'json') as 'md' | 'json' | 'docx' | 'receipt'
@@ -640,7 +662,8 @@ function App() {
 
               <div className="rp-view">
                 {activeView === 'outline' && flowProps && (
-                  <Outliner {...flowProps} onCommit={commitNodes} findOpen={findOpen} onCloseFind={() => setFindOpen(false)} />
+                  <Outliner {...flowProps} onCommit={commitNodes} findOpen={findOpen} onCloseFind={() => setFindOpen(false)}
+                    onShowDetail={() => { setRightPanel('detail'); requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }} />
                 )}
                 {activeView === 'flow' && flowProps && currentCase && (
                   <FlowView {...flowProps} caseSide={currentCase.meta.side} onCommit={commitNodes}
@@ -755,7 +778,7 @@ function App() {
               { keys: ['Alt+Up/Down'], description: 'Move among siblings' },
               { keys: ['Ctrl+.'], description: 'Fold / unfold' },
               { keys: ['Backspace'], description: 'On an empty line: delete it' },
-              { keys: ['Ctrl+Shift+Backspace'], description: 'Delete with everything under it' },
+              { keys: ['Ctrl+Shift+⌫'], description: 'Delete with everything under it' },
               { keys: ['Esc'], description: 'Leave the line (single-key shortcuts work again)' },
             ],
           },
@@ -765,7 +788,7 @@ function App() {
               { keys: ['Ctrl+1/2/3'], description: 'Outline / flow / graph' },
               { keys: ['Alt+1…5'], description: 'Detail / analysis / round / logic / blocks' },
               { keys: ['Ctrl+Z', 'Ctrl+Shift+Z'], description: 'Undo / redo (per case)' },
-              { keys: ['Alt+R'], description: 'What-If: cut or restore the current argument' },
+              { keys: ['Alt+R'], description: 'What-If: cut or restore the current argument (turns What-If on)' },
               { keys: ['Esc'], description: 'Leave What-If' },
               { keys: ['Ctrl+F'], description: 'Find in the outline (Enter next, Shift+Enter previous)' },
               { keys: ['Ctrl+S'], description: 'Save now (it also saves as you type)' },

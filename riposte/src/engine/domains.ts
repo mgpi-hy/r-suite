@@ -480,8 +480,38 @@ export function hasDomain(id: string): boolean {
 export interface SlashCommand { command: string; nodeTypeId: string; label: string; description?: string }
 
 export function getSlashCommands(domainId: string): SlashCommand[] {
-  return getDomain(domainId)
-    .nodeTypes
+  const types = getDomain(domainId).nodeTypes
+  const out = types
     .filter((nt) => nt.shortcut != null)
     .map((nt) => ({ command: nt.shortcut!, nodeTypeId: nt.id, label: nt.label, description: nt.description }))
+  // Debaters say "card": an alias for the format's evidence type.
+  const ev = types.find(t => t.label === 'Evidence') ?? types.find(t => t.role === 'Evidentiary')
+  if (ev && !out.some(c => c.command === '/card')) out.push({ command: '/card', nodeTypeId: ev.id, label: 'Card', description: 'A cut card: tag, cite, card text' })
+  return out
+}
+
+/** The usual type of a supporting line under a line of this type (Shift+Enter). */
+const CHILD_TYPE: Record<string, string> = {
+  ld_value: 'ld_criterion', ld_criterion: 'ld_contention', ld_contention: 'ld_claim', ld_claim: 'ld_warrant',
+  ld_warrant: 'ld_evidence', ld_impact: 'ld_evidence', ld_framework: 'ld_warrant', ld_observation: 'ld_warrant', ld_definition: 'ld_evidence',
+  cx_plan: 'cx_advantage', cx_disadvantage: 'cx_uniqueness', cx_uniqueness: 'cx_evidence', cx_link: 'cx_evidence', cx_internal_link: 'cx_evidence',
+  cx_impact: 'cx_evidence', cx_harms: 'cx_evidence', cx_solvency: 'cx_evidence', cx_inherency: 'cx_evidence', cx_significance: 'cx_evidence',
+  pf_contention: 'pf_claim', pf_claim: 'pf_warrant', pf_warrant: 'pf_evidence', pf_impact: 'pf_evidence', pf_framework: 'pf_warrant',
+  mc_issue: 'mc_rule', mc_rule: 'mc_precedent', mc_application: 'mc_precedent', lb_issue: 'lb_rule', lb_rule: 'lb_precedent', lb_application: 'lb_precedent',
+  mt_cause_of_action: 'mt_element', mt_element: 'mt_testimony', mt_aff_defense: 'mt_def_element', mt_def_element: 'mt_testimony',
+  gen_claim: 'gen_warrant', gen_warrant: 'gen_evidence', gen_impact: 'gen_evidence',
+}
+export function childTypeFor(domainTypeId: string | null | undefined): string | null {
+  return (domainTypeId && CHILD_TYPE[domainTypeId]) || null
+}
+
+/**
+ * Lines worth flagging as dropped or unanswered: claims, warrants, impacts
+ * and untyped speech arguments, not framework, structure or cards.
+ */
+export function isArgumentLine(domainId: string, domainTypeId: string | null | undefined, hasChildren: boolean): boolean {
+  if (!domainTypeId) return true
+  const t = getDomain(domainId).nodeTypes.find(x => x.id === domainTypeId)
+  if (!t) return true
+  return t.role === 'Substantive' || (t.role === 'Ultimate' && !hasChildren)
 }
