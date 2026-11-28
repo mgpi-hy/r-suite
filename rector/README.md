@@ -2,7 +2,7 @@
 
 > *rector (n.): Latin, the one who steers*
 
-Multi-agent task orchestrator. You give it a task and a project directory. It routes the work through a tiered pipeline of specialized Claude instances, integrates the outputs, and delivers a work product. It is not a chatbot. It does not converse. It steers.
+Multi-agent task orchestrator. You give it a task and a project directory. It routes the work through a tiered pipeline of specialized model calls, integrates the outputs, and delivers a work product. It is not a chatbot. It does not converse. It steers.
 
 Part of the [R-Suite](../) monorepo.
 
@@ -55,7 +55,7 @@ Minsky's Society of Mind (specialist agents with limited scope, emergent capabil
 ## Requirements
 
 - Python 3.10+
-- Claude Code CLI on a Max subscription (no API keys needed; Rector calls Claude through the CLI)
+- A running local/hosted OpenAI-compatible model server, or Claude Code CLI with a subscription
 - FastAPI + uvicorn (optional, for the web GUI)
 
 ~4,000 lines of Python.
@@ -77,3 +77,21 @@ python rector.py "task" -d . --debug
 ```
 
 State persists per project in `.rector/state.json` and `.rector/habits.json`. The Habits file grows as Rector learns specialist patterns specific to the project; it is the closest thing to a project-level memory that survives between sessions.
+
+## Model backends
+
+The default remains Claude Code CLI. To use installed Ollama models without an API key or Claude installation:
+
+```bash
+export RECTOR_PROVIDER=ollama
+export RECTOR_MODEL=your-installed-model
+python rector.py "task description" -d /path/to/project
+```
+
+For LM Studio use `RECTOR_PROVIDER=lmstudio`. Default base URLs are `http://localhost:11434/v1` (Ollama) and `http://localhost:1234/v1` (LM Studio). For another service set `RECTOR_PROVIDER=openai-compatible`, `RECTOR_BASE_URL`, and `RECTOR_MODEL`; set `RECTOR_API_KEY` only if the server requires it.
+
+Optional `RECTOR_HAIKU_MODEL`, `RECTOR_SONNET_MODEL`, and `RECTOR_OPUS_MODEL` override the model for each pipeline tier. Unspecified tiers use `RECTOR_MODEL`; tier names do not require Anthropic models. No provider fallback occurs.
+
+Local specialists support Read, Write, Edit, Glob, Grep, Bash, and WebFetch through the server's tool-calling protocol. Use a model with tool-calling support for file-editing tasks. Each specialist receives only the tools in its routing plan. File tools use the selected project directory and reject paths outside it or inside `.git`; Bash runs with your user privileges and is **not** a sandbox. Commands have a 30-second limit and model/tool cycles have a 16-round limit. WebSearch is unavailable in compatible-server mode; researchers can fetch known URLs with WebFetch.
+
+See [shared model setup](../shared/README.md) and [verification notes](../shared/VERIFICATION.md).

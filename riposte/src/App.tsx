@@ -91,7 +91,7 @@ function App() {
   )
 
   // Undo/redo history
-  const history = useHistory(currentCase?.nodes ?? [])
+  const history = useHistory(currentCase?.meta.id)
 
   // Refs
   const outlineRef = useRef<HTMLDivElement>(null)
@@ -199,12 +199,12 @@ function App() {
       if (e.ctrlKey && e.key === '2') { e.preventDefault(); setActiveView('flow') }
       if (e.ctrlKey && e.key === '3') { e.preventDefault(); setActiveView('graph') }
       if (e.ctrlKey && e.key === 's') { e.preventDefault(); if (currentCase) saveCase(currentCase) }
-      if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault()
         const prev = history.undo(currentCase?.nodes ?? [])
         if (prev) setCurrentCase(c => c ? { ...c, nodes: prev } : c)
       }
-      if (e.ctrlKey && e.shiftKey && e.key === 'Z') {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         const next = history.redo(currentCase?.nodes ?? [])
         if (next) setCurrentCase(c => c ? { ...c, nodes: next } : c)
@@ -216,19 +216,15 @@ function App() {
 
   // ---- Handlers ----
   const handleUpdateNodes = useCallback((nodes: HierarchicalNode[]) => {
-    setCurrentCase(prev => {
-      if (prev) history.pushState(prev.nodes)
-      return prev ? { ...prev, nodes } : prev
-    })
-  }, [history])
+    if (!currentCase) return
+    history.pushState(currentCase.nodes)
+    setCurrentCase({ ...currentCase, nodes })
+  }, [history, currentCase])
 
   const handleNodeDetailUpdate = useCallback((update: Partial<HierarchicalNode>) => {
-    if (!selectedNodeId) return
-    setCurrentCase(prev => {
-      if (!prev) return prev
-      return { ...prev, nodes: updateNodeInTree(prev.nodes, selectedNodeId, update) }
-    })
-  }, [selectedNodeId])
+    if (!selectedNodeId || !currentCase) return
+    handleUpdateNodes(updateNodeInTree(currentCase.nodes, selectedNodeId, update))
+  }, [selectedNodeId, currentCase, handleUpdateNodes])
 
   const handleSimulate = useCallback((nodeId: string) => {
     // Activate What-If mode and remove the node
@@ -331,6 +327,7 @@ function App() {
 
   // ---- Block insert ----
   const handleInsertBlock = useCallback((blockNodes: HierarchicalNode[]) => {
+    if (currentCase) history.pushState(currentCase.nodes)
     setCurrentCase(prev => {
       if (!prev) return prev
       if (selectedNodeId) {
@@ -348,7 +345,7 @@ function App() {
       // Insert as root siblings
       return { ...prev, nodes: [...prev.nodes, ...blockNodes] }
     })
-  }, [selectedNodeId])
+  }, [selectedNodeId, currentCase, history])
 
   // ---- Loading / Error ----
   if (engineLoading) {
@@ -401,6 +398,10 @@ function App() {
           ))}
         </nav>
         <div className="flex-1" />
+        <button disabled={!history.canUndo} className="px-2 text-xs disabled:opacity-40"
+          onClick={() => { const nodes = history.undo(currentCase?.nodes ?? []); if (nodes) setCurrentCase(c => c ? { ...c, nodes } : c) }}>Undo</button>
+        <button disabled={!history.canRedo} className="px-2 text-xs disabled:opacity-40"
+          onClick={() => { const nodes = history.redo(currentCase?.nodes ?? []); if (nodes) setCurrentCase(c => c ? { ...c, nodes } : c) }}>Redo</button>
         <WhatIfToggle
           isActive={whatIf.isWhatIfActive}
           removedCount={whatIf.removedNodeIds.size}

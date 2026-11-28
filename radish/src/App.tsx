@@ -1,3 +1,4 @@
+import { LatestRequest } from './engine/latestRequest'
 import { useState, useCallback, useMemo, useRef } from 'react'
 import type { Word, EtymologyStage, GraphNode, GraphEdge } from './engine/types'
 import { lookupWord, lookupForeignWord, getRelatedWords } from './engine/wiktionary'
@@ -8,7 +9,7 @@ import { EtymologyGraph } from './components/EtymologyGraph'
 import { PuzzleGame } from './components/PuzzleGame'
 import { TuiShell } from './components/TuiShell'
 
-type View = 'explore' | 'rootforge'
+type View = 'explore' | 'rootle'
 
 function buildGraphData(word: Word): { nodes: GraphNode[]; edges: GraphEdge[]; chainNodeIds: string[] } {
   const centerNode: GraphNode = {
@@ -110,6 +111,7 @@ function App() {
   const [graphData, setGraphData] = useState<{ nodes: GraphNode[]; edges: GraphEdge[]; chainNodeIds: string[] }>({ nodes: [], edges: [], chainNodeIds: [] })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const requests = useRef(new LatestRequest())
   const shellRef = useRef<HTMLDivElement>(null)
   const leftPaneRef = useRef<HTMLElement>(null)
   const centerPaneRef = useRef<HTMLElement>(null)
@@ -126,7 +128,7 @@ function App() {
       category: 'Radish',
       items: [
         { keys: ['1'], description: 'Explore view' },
-        { keys: ['2'], description: 'Root Forge view' },
+        { keys: ['2'], description: 'Rootle view' },
       ],
     },
   ], [])
@@ -154,6 +156,7 @@ function App() {
   }, [])
 
   const doLookup = useCallback(async (word: string) => {
+    const isCurrent = requests.current.begin()
     setLoading(true)
     setError(null)
     setSelectedStage(null)
@@ -161,6 +164,7 @@ function App() {
 
     try {
       const result = await lookupWord(word)
+      if (!isCurrent()) return
       if (!result) {
         setError(`"${word}" not found on Wiktionary. Try a different spelling.`)
         setCurrentWord(null)
@@ -170,17 +174,19 @@ function App() {
       setCurrentWord(result)
       setGraphData(buildGraphData(result))
     } catch (e) {
+      if (!isCurrent()) return
       setError(e instanceof Error ? e.message : 'Something went wrong.')
       setCurrentWord(null)
       setGraphData({ nodes: [], edges: [], chainNodeIds: [] })
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }, [])
 
   // Click on any node: make it the new focus word
   // For any language, try to look up its full etymology and re-center the graph
   const handleNodeFocus = useCallback(async (lemma: string, langCode: string) => {
+    const isCurrent = requests.current.begin()
     setLoading(true)
     setError(null)
     setSelectedNodeWord(null)
@@ -195,8 +201,10 @@ function App() {
 
       if (langCode === 'en') {
         result = await lookupWord(lemma)
+        if (!isCurrent()) return
       } else {
         result = await lookupForeignWord(lemma, langCode)
+        if (!isCurrent()) return
       }
 
       // If foreign lookup failed, try building from graph node data first
@@ -237,6 +245,7 @@ function App() {
       // Last resort: try generic lookup (any language)
       if (!result && langCode !== 'en') {
         result = await lookupWord(lemma)
+        if (!isCurrent()) return
       }
 
       if (!result) {
@@ -344,9 +353,10 @@ function App() {
       setCurrentWord(result)
       setGraphData(buildGraphData(result))
     } catch (e) {
+      if (!isCurrent()) return
       setError(e instanceof Error ? e.message : 'Something went wrong.')
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
   }, [graphData.nodes, currentWord])
 
@@ -380,14 +390,14 @@ function App() {
             Explore
           </button>
           <button
-            onClick={() => setActiveView('rootforge')}
+            onClick={() => setActiveView('rootle')}
             className={`px-3 py-1 text-xs uppercase tracking-widest transition-colors cursor-pointer ${
-              activeView === 'rootforge'
+              activeView === 'rootle'
                 ? 'text-[var(--color-cyan)] border-b border-[var(--color-rust)]'
                 : 'text-[var(--color-fg-dim)] hover:text-[var(--color-cyan)]'
             }`}
           >
-            Root Forge
+            Rootle
           </button>
         </nav>
       </header>

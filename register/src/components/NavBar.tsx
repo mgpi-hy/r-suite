@@ -13,21 +13,10 @@ export default function NavBar({ view, onViewChange, backendStatus }: NavBarProp
     { id: 'settings', label: 'Settings' },
   ];
 
-  const statusColor =
-    backendStatus.status === 'ok'
-      ? backendStatus.cli_available
-        ? 'bg-[var(--color-pine-cyan)]'
-        : 'bg-[var(--color-rust-amber)]'
-      : 'bg-[var(--color-error)]';
-
-  const statusLabel =
-    backendStatus.status === 'ok'
-      ? backendStatus.cli_available
-        ? 'CLI (Max)'
-        : 'API Key'
-      : backendStatus.status === 'checking'
-        ? 'Connecting...'
-        : 'Offline';
+  const statusColor = backendStatus.status === 'ok'
+    ? 'bg-[var(--color-pine-cyan)]' : 'bg-[var(--color-error)]';
+  const statusLabel = backendStatus.status === 'ok' ? 'Backend connected'
+    : backendStatus.status === 'checking' ? 'Connecting...' : 'Offline';
 
   return (
     <nav className="flex items-center h-10 px-4 border-b border-[var(--color-border)] bg-[var(--color-bg)] shrink-0">

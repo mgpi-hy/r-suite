@@ -19,18 +19,18 @@ interface AmazonOrderRow {
  * CSV format from "Download order reports" with columns:
  * Order ID, Order Date, Purchase Price Per Unit, Quantity, Title, etc.
  *
- * This parser is a stub; full implementation pending real data samples.
+ * Files are recognized by their headers, not their download filename.
  */
 export async function parseAmazon(files: File[]): Promise<ParseResult> {
   try {
     const orderFiles = files.filter(
-      (f) => f.name.endsWith('.csv') && /order/i.test(f.name)
+      (f) => /\.csv$/i.test(f.name)
     );
 
     if (orderFiles.length === 0) {
       return {
         success: false,
-        error: 'No Amazon order CSV files found. Export from Amazon > Account > Download order reports.',
+        error: 'No CSV files found. Select an Amazon order report with Order Date and Title columns.',
       };
     }
 
@@ -38,7 +38,13 @@ export async function parseAmazon(files: File[]): Promise<ParseResult> {
 
     for (const file of orderFiles) {
       const text = await file.text();
-      const result = Papa.parse<AmazonOrderRow>(text, { header: true, skipEmptyLines: true });
+      const result = Papa.parse<AmazonOrderRow>(text, {
+        header: true, skipEmptyLines: true, transformHeader: header => header.trim(),
+      });
+      if (!result.meta.fields?.includes('Order Date') || !result.meta.fields.includes('Title')) continue;
+      if (result.errors.length) {
+        return { success: false, error: `Invalid Amazon CSV in ${file.name}: ${result.errors[0].message}` };
+      }
 
       for (const row of result.data) {
         const dateStr = row['Order Date'];
@@ -65,7 +71,7 @@ export async function parseAmazon(files: File[]): Promise<ParseResult> {
     }
 
     if (allPoints.length === 0) {
-      return { success: false, error: 'No Amazon order data parsed from CSV files' };
+      return { success: false, error: 'No dated Amazon orders found. Expected Order Date and Title columns.' };
     }
 
     allPoints.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
