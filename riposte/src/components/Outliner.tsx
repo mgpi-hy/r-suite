@@ -142,7 +142,8 @@ export function Outliner({
     let next = insertAfterMany(nodes, id, added)
     if (replace) next = removeNode(next, id)
     onCommit(next)
-    focus(added[0].id)
+    // Keep typing after what was pasted.
+    focus(lastDescendant(added.at(-1)!).id)
   }
 
   function onBlur(e: React.FocusEvent<HTMLInputElement>, id: string) {
@@ -232,16 +233,20 @@ export function Outliner({
     if (e.key === 'Backspace' && mod && e.shiftKey) {
       e.preventDefault()
       const prev = rows[rowIndex - 1]
+      const after = rows.slice(rowIndex + 1).find(r => r.depth <= row.depth)
       onCommit(removeNode(nodes, id))
       if (prev) focus(prev.node.id)
+      else if (after) focus(after.node.id)
       return
     }
 
     if (e.key === 'Backspace' && e.currentTarget.value === '' && !row.node.children.length) {
       e.preventDefault()
       const prev = rows[rowIndex - 1]
+      const after = rows[rowIndex + 1]
       onCommit(removeNode(nodes, id))
       if (prev) focus(prev.node.id)
+      else if (after) focus(after.node.id, 'start')
       else onSelect(null)
     }
   }
@@ -258,7 +263,7 @@ export function Outliner({
             onPaste={e => {
               e.preventDefault()
               const added = importOutline({ text: e.clipboardData.getData('text/plain'), html: e.clipboardData.getData('text/html') }, domain)
-              if (added.length) { onCommit(added); focus(added[0].id) }
+              if (added.length) { onCommit(added); focus(lastDescendant(added.at(-1)!).id) }
             }} />
         </label>
       </div>
@@ -383,6 +388,10 @@ export function Outliner({
     </div>
     </>
   )
+}
+
+function lastDescendant(n: HierarchicalNode): HierarchicalNode {
+  return n.children.length ? lastDescendant(n.children[n.children.length - 1]) : n
 }
 
 function countDescendants(node: HierarchicalNode): number {
